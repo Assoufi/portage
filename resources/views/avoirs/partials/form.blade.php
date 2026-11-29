@@ -1,6 +1,6 @@
 @php
     $tauxInitial = old('taux_tva', $donnees['taux_tva'] ?? 20);
-    $typeInitial = old('type', $avoir->type ?? 'partiel');
+    $typeInitial = old('type', $avoir->exists ? $avoir->type : 'total');
 @endphp
 
 <h3 class="text-lg font-semibold text-gray-900 mb-4 border-b border-gray-200 pb-2">Informations de l'avoir</h3>
