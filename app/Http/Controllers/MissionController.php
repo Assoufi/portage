@@ -5,13 +5,20 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\MissionRequest;
+use App\Imports\MissionsImport;
 use App\Models\Client;
 use App\Models\Consultant;
 use App\Models\Fournisseur;
 use App\Models\Mission;
+use App\Services\MissionImportService;
+use App\Support\MissionImportReport;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
+use Maatwebsite\Excel\Facades\Excel;
+use Throwable;
 
 class MissionController extends Controller
 {
@@ -79,6 +86,61 @@ class MissionController extends Controller
         $fournisseurs = Fournisseur::whereHas('missions', fn ($q) => $q->enCours())->orderBy('nom')->get();
 
         return view('missions.index', compact('missions', 'consultants', 'clients', 'fournisseurs'));
+    }
+
+    /**
+     * Importe les missions depuis un fichier Excel.
+     */
+    public function importer(Request $request)
+    {
+        set_time_limit(0);
+        ini_set('memory_limit', '512M');
+
+        try {
+            $request->validate([
+                'fichier' => 'required|file|mimes:xlsx,xls|max:20480',
+            ]);
+        } catch (ValidationException $e) {
+            return redirect()->route('missions.index')
+                ->withErrors($e->errors())
+                ->with('error', 'Import Excel : '.($e->errors()['fichier'][0] ?? 'fichier invalide (xlsx/xls, 20 Mo max).'));
+        }
+
+        $nom = null;
+
+        try {
+            $fichier = $request->file('fichier');
+            $nomOriginal = preg_replace('/[\\\\\/:*?"<>|]/', '_', $fichier->getClientOriginalName());
+            $nom = now()->format('Ymd_His').'_'.$nomOriginal;
+
+            $enregistre = Storage::disk('local')->putFileAs('imports/missions', $fichier, $nom);
+
+            if ($enregistre === false) {
+                throw new \RuntimeException("Impossible d'enregistrer le fichier importé.");
+            }
+
+            $chemin = Storage::disk('local')->path('imports/missions/'.$nom);
+
+            $import = new MissionsImport;
+            Excel::import($import, $chemin);
+
+            $service = app(MissionImportService::class);
+            $rapport = $service->importer($import);
+            $texte = MissionImportReport::format($rapport);
+            $success = $rapport['invalides'] === 0;
+
+            return redirect()->route('missions.index')
+                ->with('import_rapport', $texte)
+                ->with('import_fichier', $nom)
+                ->with($success ? 'success' : 'error', $success
+                    ? 'Import Excel exécuté - rapport détaillé ci-dessous.'
+                    : 'Import Excel terminé avec des erreurs - rapport détaillé ci-dessous.');
+        } catch (Throwable $e) {
+            return redirect()->route('missions.index')
+                ->with('import_rapport', "Rapport d'import des missions\n\nErreur : ".$e->getMessage())
+                ->with('import_fichier', $nom)
+                ->with('error', 'Import Excel interrompu - voir le rapport ci-dessous.');
+        }
     }
 
     public function create(Request $request)

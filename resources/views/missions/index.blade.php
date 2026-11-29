@@ -8,14 +8,34 @@
         <h2 class="font-semibold text-xl text-gray-800 leading-tight">
             Missions
         </h2>
-        <a href="{{ route('missions.create') }}" 
-           class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg transition duration-300">
-            + Nouvelle Mission
-        </a>
+        <div class="flex items-center gap-2">
+            <button type="button"
+                    onclick="document.getElementById('importMissionsModal').classList.remove('hidden')"
+                    class="bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-lg transition duration-300">
+                Importer Excel
+            </button>
+            <a href="{{ route('missions.create') }}"
+               class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg transition duration-300">
+                + Nouvelle Mission
+            </a>
+        </div>
     </div>
 @endsection
 
 @section('content')
+    @if(session('import_rapport'))
+        <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg mb-6">
+            <div class="p-6">
+                <div class="flex justify-between items-center mb-2">
+                    <h3 class="font-semibold text-gray-800">Rapport d'import Excel{{ session('import_fichier') ? ' - ' . session('import_fichier') : '' }}</h3>
+                    <button onclick="document.getElementById('importRapport').classList.toggle('hidden')"
+                            class="text-xs text-gray-500 hover:text-gray-700">Afficher / masquer</button>
+                </div>
+                <pre id="importRapport" class="text-xs bg-gray-50 border border-gray-200 rounded-md p-4 overflow-auto max-h-96 whitespace-pre-wrap">{{ session('import_rapport') }}</pre>
+            </div>
+        </div>
+    @endif
+
     <!-- Filtres -->
     <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg mb-6">
         <div class="p-6">
@@ -200,6 +220,49 @@
         
         <div class="px-6 py-4">
             {{ $missions->links() }}
+        </div>
+    </div>
+
+    {{-- Modal d'import Excel des missions --}}
+    <div id="importMissionsModal" class="fixed inset-0 z-50 hidden bg-gray-900 bg-opacity-50 flex items-center justify-center">
+        <div class="bg-white rounded-lg shadow-xl p-6 w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-semibold text-gray-800">Import Excel des missions</h3>
+                <button onclick="document.getElementById('importMissionsModal').classList.add('hidden')"
+                        class="text-gray-400 hover:text-gray-600 text-2xl leading-none">&times;</button>
+            </div>
+            <form action="{{ route('missions.importer') }}" method="POST" enctype="multipart/form-data"
+                  onsubmit="var b = this.querySelector('button[type=submit]'); b.disabled = true; b.textContent = 'Import en cours...';">
+                @csrf
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Fichier Excel (.xlsx / .xls)</label>
+                    <input type="file" name="fichier" accept=".xlsx,.xls" required
+                           class="w-full rounded-md border-gray-300 shadow-sm">
+                    <p class="mt-2 text-xs text-gray-500">
+                        Colonnes attendues : <strong>email</strong>, <strong>Nom</strong>,
+                        <strong>RIB</strong>, <strong>Client</strong>, <strong>Fournisseur</strong>,
+                        <strong>TJM</strong>, <strong>Prix de vente</strong>, <strong>Taux</strong>,
+                        <strong>Date Début</strong>, <strong>Date Fin</strong>,
+                        <strong>Delai Paiement</strong>, <strong>Remarques</strong>.
+                    </p>
+                    <p class="mt-1 text-xs text-gray-500">
+                        Le consultant est rapproché par email, le client et le fournisseur par nom.
+                        Un consultant ou un client manquant est créé automatiquement. Une mission
+                        existante (même consultant, client et date de début) est mise à jour.
+                    </p>
+                </div>
+                <div class="flex justify-end gap-2">
+                    <button type="button"
+                            onclick="document.getElementById('importMissionsModal').classList.add('hidden')"
+                            class="bg-gray-300 hover:bg-gray-400 text-gray-800 font-bold py-2 px-4 rounded-lg transition duration-300">
+                        Annuler
+                    </button>
+                    <button type="submit"
+                            class="bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-lg transition duration-300">
+                        Importer
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 @endsection

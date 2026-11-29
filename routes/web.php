@@ -57,6 +57,8 @@ Route::middleware(['auth'])->group(function () {
         ->name('missions.dashboard');
     Route::post('missions/calculate-prix-vente', [MissionController::class, 'calculatePrixVente'])
         ->name('missions.calculate-prix-vente');
+    Route::post('missions/importer', [MissionController::class, 'importer'])
+        ->name('missions.importer');
     Route::resource('missions', MissionController::class);
     Route::get('missions/{mission}/dupliquer', [MissionController::class, 'dupliquer'])
         ->name('missions.dupliquer');
