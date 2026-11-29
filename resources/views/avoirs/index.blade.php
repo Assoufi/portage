@@ -14,25 +14,25 @@
 
 @section('content')
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <div class="bg-white shadow-sm sm:rounded-lg p-4">
+        <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg p-4">
             <p class="text-sm text-gray-600">Total avoirs</p>
             <p class="text-2xl font-bold text-gray-900">{{ $stats['totalAvoirs'] }}</p>
         </div>
-        <div class="bg-white shadow-sm sm:rounded-lg p-4">
+        <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg p-4">
             <p class="text-sm text-gray-600">Montant annulé</p>
             <p class="text-2xl font-bold text-gray-900">{{ number_format($stats['montantTotal'], 2, ',', ' ') }}</p>
         </div>
-        <div class="bg-white shadow-sm sm:rounded-lg p-4">
+        <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg p-4">
             <p class="text-sm text-gray-600">Avoirs ce mois</p>
             <p class="text-2xl font-bold text-indigo-600">{{ $stats['avoirsMoisCourant'] }}</p>
         </div>
-        <div class="bg-white shadow-sm sm:rounded-lg p-4">
+        <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg p-4">
             <p class="text-sm text-gray-600">Factures concernées</p>
             <p class="text-2xl font-bold text-amber-600">{{ $stats['totalFactures'] }}</p>
         </div>
     </div>
 
-    <div class="bg-white shadow-sm sm:rounded-lg mb-6">
+    <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg mb-6">
         <div class="p-6">
             <form method="GET" action="{{ route('avoirs.index') }}" class="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
@@ -99,7 +99,7 @@
         </div>
     </div>
 
-    <div class="bg-white shadow-sm sm:rounded-lg overflow-hidden">
+    <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
         <div class="overflow-x-auto">
             <table class="min-w-full divide-y divide-gray-200">
                 <thead class="bg-gray-50">

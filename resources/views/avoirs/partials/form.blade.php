@@ -3,6 +3,7 @@
     $typeInitial = old('type', $avoir->type ?? 'partiel');
 @endphp
 
+<h3 class="text-lg font-semibold text-gray-900 mb-4 border-b border-gray-200 pb-2">Informations de l'avoir</h3>
 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
     <div>
         <label for="numero_avoir" class="block text-sm font-medium text-gray-700 mb-2">Numéro d'avoir *</label>
@@ -74,7 +75,7 @@
 
 <div class="mt-8 rounded-lg border border-gray-200 bg-gray-50 p-4">
     <div class="flex items-center justify-between mb-3">
-        <h3 class="text-sm font-semibold uppercase tracking-wide text-gray-600">Facture annulée</h3>
+        <h3 class="text-lg font-semibold text-gray-900">Facture annulée</h3>
         <span id="resumeNumero" class="text-sm font-semibold text-gray-900">{{ $donnees['numero_facture'] ?? 'Aucune facture sélectionnée' }}</span>
     </div>
     <dl class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-sm">
@@ -111,7 +112,7 @@
 
 <div class="mt-8">
     <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <h3 class="text-lg font-semibold text-gray-900">Lignes de l'avoir</h3>
+        <h3 class="text-lg font-semibold text-gray-900 border-b border-gray-200 pb-2 flex-1">Lignes de l'avoir</h3>
         <button type="button" id="toutAnnulerBtn"
                 class="inline-flex items-center gap-2 rounded-md bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold py-2 px-4 transition">
             Annuler la facture en totalité

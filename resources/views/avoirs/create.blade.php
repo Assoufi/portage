@@ -3,10 +3,12 @@
 @section('title', 'Créer un Avoir')
 
 @section('header')
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <h2 class="font-semibold text-xl text-gray-800 leading-tight">Créer un avoir</h2>
+    <div class="flex justify-between items-center">
+        <h2 class="font-semibold text-xl text-gray-800 leading-tight">
+            Créer un avoir
+        </h2>
         <a href="{{ route('avoirs.index') }}"
-           class="inline-flex items-center justify-center rounded-lg bg-gray-600 hover:bg-gray-700 text-white text-sm font-semibold py-2 px-4 transition">
+           class="bg-gray-500 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded-lg transition duration-300">
             Liste des avoirs
         </a>
     </div>
@@ -102,11 +104,11 @@
 
                         <div class="mt-8 flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
                             <a href="{{ route('avoirs.index') }}"
-                               class="inline-flex justify-center rounded-lg bg-gray-500 hover:bg-gray-700 text-white font-bold py-2 px-4 transition">
+                               class="bg-gray-500 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded-lg transition duration-300">
                                 Annuler
                             </a>
                             <button type="submit"
-                                    class="inline-flex justify-center rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 transition">
+                                    class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg transition duration-300">
                                 Enregistrer l'avoir
                             </button>
                         </div>
