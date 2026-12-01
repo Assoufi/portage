@@ -2,10 +2,10 @@
 
 namespace App\Models;
 
+use App\Enums\ModePaiement;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use App\Enums\ModePaiement;
 
 class Paiement extends Model
 {
@@ -74,13 +74,17 @@ class Paiement extends Model
 
     public function getSoldeRestantAttribute(): ?float
     {
-        if ($this->montant_recu === null) return null;
+        if ($this->montant_recu === null) {
+            return null;
+        }
+
         return $this->montant - $this->montant_recu;
     }
 
     public function getSoldeRestantFormateAttribute(): string
     {
         $solde = $this->solde_restant;
+
         return $solde !== null ? number_format($solde, 2) : '-';
     }
 
@@ -143,9 +147,9 @@ class Paiement extends Model
 
     public static function genererReference(): string
     {
-        $prefixe = 'PAY-' . date('Y') . '-';
+        $prefixe = 'PAY-'.date('Y').'-';
         $dernier = static::withTrashed()
-            ->where('reference', 'LIKE', $prefixe . '%')
+            ->where('reference', 'LIKE', $prefixe.'%')
             ->orderBy('id', 'desc')
             ->value('reference');
 
@@ -155,7 +159,7 @@ class Paiement extends Model
             $numero = 1;
         }
 
-        return $prefixe . str_pad($numero, 5, '0', STR_PAD_LEFT);
+        return $prefixe.str_pad($numero, 5, '0', STR_PAD_LEFT);
     }
 
     public function scopeActif($query)
@@ -190,8 +194,13 @@ class Paiement extends Model
 
     public function scopeRecherche($query, $terme)
     {
-        return $query->where('reference', 'LIKE', "%{$terme}%")
-            ->orWhereHas('client', fn($q) => $q->where('nom', 'LIKE', "%{$terme}%"))
-            ->orWhereHas('fournisseur', fn($q) => $q->where('nom', 'LIKE', "%{$terme}%"));
+        $like = '%'.trim((string) $terme).'%';
+
+        // Regroupement des OR : préserve les filtres et le scope SoftDeletes.
+        return $query->where(function ($q) use ($like) {
+            $q->where('reference', 'LIKE', $like)
+                ->orWhereHas('client', fn ($c) => $c->where('nom', 'LIKE', $like))
+                ->orWhereHas('fournisseur', fn ($f) => $f->where('nom', 'LIKE', $like));
+        });
     }
 }

@@ -73,11 +73,16 @@ class PaiementController extends Controller
             $query->where('statut', $request->statut === 'actif');
         }
 
-        $sort = $request->get('sort', 'date_paiement');
-        $direction = $request->get('direction', 'desc');
-        $query->orderBy($sort, $direction);
+        // Tri : colonnes autorisées uniquement.
+        $colonnesTriables = ['reference', 'date_paiement', 'montant', 'statut', 'created_at'];
+        $sort = in_array($request->get('sort'), $colonnesTriables, true)
+            ? $request->get('sort')
+            : 'date_paiement';
+        $direction = strtolower((string) $request->get('direction', 'desc')) === 'asc'
+            ? 'asc'
+            : 'desc';
 
-        $paiements = $query->paginate(15)->withQueryString();
+        $paiements = $query->orderBy($sort, $direction)->paginate(15)->withQueryString();
 
         if ($request->ajax()) {
             $html = view('paiements._table', compact('paiements'))->render();
@@ -93,7 +98,9 @@ class PaiementController extends Controller
         $paiement = new Paiement;
         $clients = Client::actif()->orderBy('nom')->get();
         $fournisseurs = Fournisseur::actif()->orderBy('nom')->get();
-        $missions = Mission::with(['client', 'consultant'])->orderBy('date_debut', 'desc')->get();
+        $missions = Mission::with(['client:id,nom', 'consultant:id,nom'])
+            ->orderBy('date_debut', 'desc')
+            ->get(['id', 'client_id', 'consultant_id']);
         $reference = Paiement::genererReference();
 
         return view('paiements.create', compact('paiement', 'clients', 'fournisseurs', 'missions', 'reference'));
@@ -125,7 +132,9 @@ class PaiementController extends Controller
     {
         $clients = Client::actif()->orderBy('nom')->get();
         $fournisseurs = Fournisseur::actif()->orderBy('nom')->get();
-        $missions = Mission::with(['client', 'consultant'])->orderBy('date_debut', 'desc')->get();
+        $missions = Mission::with(['client:id,nom', 'consultant:id,nom'])
+            ->orderBy('date_debut', 'desc')
+            ->get(['id', 'client_id', 'consultant_id']);
 
         return view('paiements.edit', compact('paiement', 'clients', 'fournisseurs', 'missions'));
     }

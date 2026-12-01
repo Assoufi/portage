@@ -192,10 +192,15 @@ class Avoir extends Model
 
     public function scopeRecherche($query, $terme)
     {
-        return $query->where('numero_avoir', 'LIKE', "%{$terme}%")
-            ->orWhere('motif', 'LIKE', "%{$terme}%")
-            ->orWhereHas('facture', fn ($q) => $q->where('numero_facture', 'LIKE', "%{$terme}%"))
-            ->orWhereHas('client', fn ($q) => $q->where('nom', 'LIKE', "%{$terme}%"))
-            ->orWhereHas('fournisseur', fn ($q) => $q->where('nom', 'LIKE', "%{$terme}%"));
+        $like = '%'.trim((string) $terme).'%';
+
+        // Regroupement des OR : préserve les filtres et le scope SoftDeletes.
+        return $query->where(function ($q) use ($like) {
+            $q->where('numero_avoir', 'LIKE', $like)
+                ->orWhere('motif', 'LIKE', $like)
+                ->orWhereHas('facture', fn ($f) => $f->where('numero_facture', 'LIKE', $like))
+                ->orWhereHas('client', fn ($c) => $c->where('nom', 'LIKE', $like))
+                ->orWhereHas('fournisseur', fn ($f) => $f->where('nom', 'LIKE', $like));
+        });
     }
 }

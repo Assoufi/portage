@@ -37,13 +37,18 @@ class AttestationController extends Controller
             $query->recherche($request->recherche);
         }
 
-        $sort = $request->get('sort', 'date_attestation');
-        $direction = $request->get('direction', 'desc');
-        $query->orderBy($sort, $direction);
+        // Tri : colonnes autorisées uniquement.
+        $colonnesTriables = ['date_attestation', 'date_signature', 'created_at'];
+        $sort = in_array($request->get('sort'), $colonnesTriables, true)
+            ? $request->get('sort')
+            : 'date_attestation';
+        $direction = strtolower((string) $request->get('direction', 'desc')) === 'asc'
+            ? 'asc'
+            : 'desc';
 
-        $attestations = $query->paginate(15)->withQueryString();
-        $consultants = Consultant::actif()->orderBy('nom')->get();
-        $missions = Mission::orderBy('titre')->get();
+        $attestations = $query->orderBy($sort, $direction)->paginate(15)->withQueryString();
+        $consultants = Consultant::actif()->orderBy('nom')->get(['id', 'nom']);
+        $missions = Mission::orderBy('titre')->get(['id', 'titre']);
         $stats = $this->attestationService->getStats();
 
         return view('attestations.index', compact('attestations', 'consultants', 'missions', 'stats'));

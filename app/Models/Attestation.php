@@ -142,8 +142,13 @@ class Attestation extends Model
 
     public function scopeRecherche($query, $terme)
     {
-        return $query->where('client', 'LIKE', "%{$terme}%")
-            ->orWhere('fonction', 'LIKE', "%{$terme}%");
+        $like = '%'.trim((string) $terme).'%';
+
+        // Regroupement des OR : préserve les filtres et le scope SoftDeletes.
+        return $query->where(function ($q) use ($like) {
+            $q->where('client', 'LIKE', $like)
+                ->orWhere('fonction', 'LIKE', $like);
+        });
     }
 
     // Validation personnalisée

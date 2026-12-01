@@ -45,13 +45,18 @@ class AvoirController extends Controller
             $query->recherche($request->recherche);
         }
 
-        $sort = $request->get('sort', 'date_avoir');
-        $direction = $request->get('direction', 'desc');
-        $query->orderBy($sort, $direction);
+        // Tri : colonnes autorisées uniquement.
+        $colonnesTriables = ['numero_avoir', 'date_avoir', 'montant_ttc', 'created_at'];
+        $sort = in_array($request->get('sort'), $colonnesTriables, true)
+            ? $request->get('sort')
+            : 'date_avoir';
+        $direction = strtolower((string) $request->get('direction', 'desc')) === 'asc'
+            ? 'asc'
+            : 'desc';
 
-        $avoirs = $query->paginate(15)->withQueryString();
-        $clients = Client::actif()->orderBy('nom')->get();
-        $fournisseurs = Fournisseur::actif()->orderBy('nom')->get();
+        $avoirs = $query->orderBy($sort, $direction)->paginate(15)->withQueryString();
+        $clients = Client::actif()->orderBy('nom')->get(['id', 'nom']);
+        $fournisseurs = Fournisseur::actif()->orderBy('nom')->get(['id', 'nom']);
         $stats = $this->avoirService->getStats();
 
         return view('avoirs.index', compact('avoirs', 'clients', 'fournisseurs', 'stats'));

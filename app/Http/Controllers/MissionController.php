@@ -74,16 +74,24 @@ class MissionController extends Controller
             $query->parPeriode($request->date_debut, $request->date_fin);
         }
 
-        $sort = $request->get('sort', 'date_debut');
-        $direction = $request->get('direction', 'desc');
-        $query->orderBy($sort, $direction);
+        // Tri : colonnes autorisées uniquement.
+        $colonnesTriables = [
+            'consultant_id', 'client_id', 'fournisseur_id', 'titre', 'formule',
+            'tjm', 'prix_vente', 'date_debut', 'date_fin', 'created_at',
+        ];
+        $sort = in_array($request->get('sort'), $colonnesTriables, true)
+            ? $request->get('sort')
+            : 'date_debut';
+        $direction = strtolower((string) $request->get('direction', 'desc')) === 'asc'
+            ? 'asc'
+            : 'desc';
 
-        $missions = $query->paginate(15)->withQueryString();
+        $missions = $query->orderBy($sort, $direction)->paginate(15)->withQueryString();
 
         // Uniquement les consultants/clients/fournisseurs ayant des missions en cours
-        $consultants = Consultant::whereHas('missions', fn ($q) => $q->enCours())->orderBy('nom')->get();
-        $clients = Client::whereHas('missions', fn ($q) => $q->enCours())->orderBy('nom')->get();
-        $fournisseurs = Fournisseur::whereHas('missions', fn ($q) => $q->enCours())->orderBy('nom')->get();
+        $consultants = Consultant::whereHas('missions', fn ($q) => $q->enCours())->orderBy('nom')->get(['id', 'nom']);
+        $clients = Client::whereHas('missions', fn ($q) => $q->enCours())->orderBy('nom')->get(['id', 'nom']);
+        $fournisseurs = Fournisseur::whereHas('missions', fn ($q) => $q->enCours())->orderBy('nom')->get(['id', 'nom']);
 
         return view('missions.index', compact('missions', 'consultants', 'clients', 'fournisseurs'));
     }

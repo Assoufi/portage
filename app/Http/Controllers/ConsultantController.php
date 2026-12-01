@@ -31,12 +31,16 @@ class ConsultantController extends Controller
             $request->statut == 'actif' ? $query->actif() : $query->inactif();
         }
 
-        // Tri
-        $sort = $request->get('sort', 'created_at');
-        $direction = $request->get('direction', 'desc');
-        $query->orderBy($sort, $direction);
+        // Tri : colonnes autorisées uniquement.
+        $colonnesTriables = ['nom', 'cin', 'email', 'tel', 'statut', 'created_at'];
+        $sort = in_array($request->get('sort'), $colonnesTriables, true)
+            ? $request->get('sort')
+            : 'created_at';
+        $direction = strtolower((string) $request->get('direction', 'desc')) === 'asc'
+            ? 'asc'
+            : 'desc';
 
-        $consultants = $query->paginate(15)->withQueryString();
+        $consultants = $query->orderBy($sort, $direction)->paginate(15)->withQueryString();
 
         return view('consultants.index', compact('consultants'));
     }
@@ -89,16 +93,36 @@ class ConsultantController extends Controller
                 ->limit(10);
         }]);
 
+        // Une seule requête par table (au lieu de 9 requêtes count()/sum()).
+        $missionStats = $consultant->missions()
+            ->selectRaw(
+                'COUNT(*) AS total,
+                 COALESCE(SUM(CASE WHEN date_fin IS NULL THEN 1 ELSE 0 END), 0) AS encours,
+                 COALESCE(SUM(CASE WHEN date_fin IS NOT NULL THEN 1 ELSE 0 END), 0) AS terminees,
+                 COALESCE(SUM(prix_vente), 0) AS ca_total'
+            )
+            ->first();
+
+        $factureStats = $consultant->factures()
+            ->selectRaw(
+                'COUNT(*) AS total,
+                 COALESCE(SUM(CASE WHEN date_reglement IS NOT NULL THEN 1 ELSE 0 END), 0) AS reglees,
+                 COALESCE(SUM(CASE WHEN date_reglement IS NULL THEN 1 ELSE 0 END), 0) AS impayees,
+                 COALESCE(SUM(montant_ttc), 0) AS montant_total,
+                 COALESCE(SUM(CASE WHEN date_reglement IS NOT NULL THEN montant_ttc ELSE 0 END), 0) AS montant_regle'
+            )
+            ->first();
+
         $stats = [
-            'missions_total' => $consultant->missions()->count(),
-            'missions_encours' => $consultant->missions()->whereNull('date_fin')->count(),
-            'missions_terminees' => $consultant->missions()->whereNotNull('date_fin')->count(),
-            'ca_total' => $consultant->missions()->sum('prix_vente'),
-            'factures_total' => $consultant->factures()->count(),
-            'factures_reglees' => $consultant->factures()->whereNotNull('date_reglement')->count(),
-            'factures_impayees' => $consultant->factures()->whereNull('date_reglement')->count(),
-            'factures_montant_total' => $consultant->factures()->sum('montant_ttc'),
-            'factures_montant_regle' => $consultant->factures()->whereNotNull('date_reglement')->sum('montant_ttc'),
+            'missions_total' => (int) $missionStats->total,
+            'missions_encours' => (int) $missionStats->encours,
+            'missions_terminees' => (int) $missionStats->terminees,
+            'ca_total' => (float) $missionStats->ca_total,
+            'factures_total' => (int) $factureStats->total,
+            'factures_reglees' => (int) $factureStats->reglees,
+            'factures_impayees' => (int) $factureStats->impayees,
+            'factures_montant_total' => (float) $factureStats->montant_total,
+            'factures_montant_regle' => (float) $factureStats->montant_regle,
         ];
 
         return view('consultants.show', compact('consultant', 'stats'));

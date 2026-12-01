@@ -174,9 +174,15 @@ class Client extends Model
 
     public function scopeRecherche($query, $terme)
     {
-        return $query->where('nom', 'LIKE', "%{$terme}%")  // AJOUT : Recherche par nom
-            ->orWhere('email', 'LIKE', "%{$terme}%")
-            ->orWhere('num_identification', 'LIKE', "%{$terme}%")
-            ->orWhere('adresse', 'LIKE', "%{$terme}%");
+        $like = '%'.trim((string) $terme).'%';
+
+        // Les clauses OR doivent être regroupées : sinon elles annulent les
+        // autres filtres (statut, devise, scope SoftDeletes).
+        return $query->where(function ($q) use ($like) {
+            $q->where('nom', 'LIKE', $like)
+                ->orWhere('email', 'LIKE', $like)
+                ->orWhere('num_identification', 'LIKE', $like)
+                ->orWhere('adresse', 'LIKE', $like);
+        });
     }
 }

@@ -2,13 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\RepartitionRequest;
+use App\Models\Consultant;
 use App\Models\Paiement;
 use App\Models\Repartition;
-use App\Models\Consultant;
-use App\Http\Requests\RepartitionRequest;
 use App\Services\RepartitionService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class RepartitionController extends Controller
 {
@@ -40,26 +39,31 @@ class RepartitionController extends Controller
             $query->recherche($request->recherche);
         }
 
-        $sort = $request->get('sort', 'date_paiement');
-        $direction = $request->get('direction', 'desc');
-        $query->orderBy($sort, $direction);
+        // Tri : colonnes autorisées uniquement.
+        $colonnesTriables = ['date_paiement', 'montant', 'created_at'];
+        $sort = in_array($request->get('sort'), $colonnesTriables, true)
+            ? $request->get('sort')
+            : 'date_paiement';
+        $direction = strtolower((string) $request->get('direction', 'desc')) === 'asc'
+            ? 'asc'
+            : 'desc';
 
-        $repartitions = $query->paginate(15)->withQueryString();
-        $consultants = Consultant::actif()->orderBy('nom')->get();
-        $paiements = Paiement::actif()->orderBy('reference')->get();
+        $repartitions = $query->orderBy($sort, $direction)->paginate(15)->withQueryString();
+        $consultants = Consultant::actif()->orderBy('nom')->get(['id', 'nom']);
+        $paiements = Paiement::actif()->orderBy('reference')->get(['id', 'reference', 'montant']);
 
         return view('repartitions.index', compact('repartitions', 'consultants', 'paiements'));
     }
 
     public function create(Request $request, ?Paiement $paiement = null)
     {
-        if (!$paiement && $request->has('paiement_id')) {
+        if (! $paiement && $request->has('paiement_id')) {
             $paiement = Paiement::findOrFail($request->paiement_id);
         }
 
-        $repartition = new Repartition();
-        $consultants = Consultant::actif()->orderBy('nom')->get();
-        $paiements = Paiement::actif()->orderBy('reference')->get();
+        $repartition = new Repartition;
+        $consultants = Consultant::actif()->orderBy('nom')->get(['id', 'nom']);
+        $paiements = Paiement::actif()->orderBy('reference')->get(['id', 'reference', 'montant']);
 
         return view('repartitions.create', compact('repartition', 'consultants', 'paiements', 'paiement'));
     }
@@ -82,20 +86,21 @@ class RepartitionController extends Controller
             return redirect()
                 ->back()
                 ->withInput()
-                ->with('error', 'Erreur lors de la création de la répartition : ' . $e->getMessage());
+                ->with('error', 'Erreur lors de la création de la répartition : '.$e->getMessage());
         }
     }
 
     public function show(Repartition $repartition)
     {
         $repartition->load(['paiement.client', 'paiement.fournisseur', 'consultant']);
+
         return view('repartitions.show', compact('repartition'));
     }
 
     public function edit(Repartition $repartition)
     {
-        $consultants = Consultant::actif()->orderBy('nom')->get();
-        $paiements = Paiement::actif()->orderBy('reference')->get();
+        $consultants = Consultant::actif()->orderBy('nom')->get(['id', 'nom']);
+        $paiements = Paiement::actif()->orderBy('reference')->get(['id', 'reference', 'montant']);
 
         return view('repartitions.edit', compact('repartition', 'consultants', 'paiements'));
     }
@@ -117,7 +122,7 @@ class RepartitionController extends Controller
             return redirect()
                 ->back()
                 ->withInput()
-                ->with('error', 'Erreur lors de la mise à jour de la répartition : ' . $e->getMessage());
+                ->with('error', 'Erreur lors de la mise à jour de la répartition : '.$e->getMessage());
         }
     }
 
@@ -132,7 +137,7 @@ class RepartitionController extends Controller
         } catch (\Exception $e) {
             return redirect()
                 ->back()
-                ->with('error', 'Erreur lors de la suppression de la répartition : ' . $e->getMessage());
+                ->with('error', 'Erreur lors de la suppression de la répartition : '.$e->getMessage());
         }
     }
 }

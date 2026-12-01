@@ -1,11 +1,12 @@
 <?php
+
 // app/Http/Controllers/ClientController.php
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\ClientRequest;
 use App\Imports\ClientsImport;
 use App\Models\Client;
-use App\Http\Requests\ClientRequest;
 use App\Services\ClientImportService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -32,12 +33,24 @@ class ClientController extends Controller
             $query->parDevise($request->devise);
         }
 
-        $sort = $request->get('sort', 'created_at');
-        $direction = $request->get('direction', 'desc');
-        $query->orderBy($sort, $direction);
+        // Tri : colonnes autorisées uniquement (évite les tris non indexés et
+        // l'injection via orderBy) + direction limitée à asc/desc.
+        $colonnesTriables = ['nom', 'email', 'tva', 'devise', 'statut', 'created_at'];
+        $sort = in_array($request->get('sort'), $colonnesTriables, true)
+            ? $request->get('sort')
+            : 'created_at';
+        $direction = strtolower((string) $request->get('direction', 'desc')) === 'asc'
+            ? 'asc'
+            : 'desc';
 
-        $clients = $query->paginate(15)->withQueryString();
-        
+        // Projection minimale : la liste n'affiche pas les colonnes TEXT
+        // (adresse, remarques, notifyto/cc...).
+        $clients = $query
+            ->select(['id', 'nom', 'email', 'tva', 'devise', 'statut', 'created_at'])
+            ->orderBy($sort, $direction)
+            ->paginate(15)
+            ->withQueryString();
+
         $devises = ['MAD', 'EUR', 'USD', 'GBP', 'CAD'];
 
         return view('clients.index', compact('clients', 'devises'));
@@ -143,9 +156,9 @@ class ClientController extends Controller
 
     public function create()
     {
-        $client = new Client();
+        $client = new Client;
         $devises = ['MAD', 'EUR', 'USD', 'GBP', 'CAD'];
-        
+
         return view('clients.create', compact('client', 'devises'));
     }
 
@@ -153,43 +166,63 @@ class ClientController extends Controller
     {
         try {
             DB::beginTransaction();
-            
+
             $client = Client::create($request->validated());
-            
+
             DB::commit();
-            
+
             return redirect()
                 ->route('clients.index')
                 ->with('success', 'Client créé avec succès.');
-                
+
         } catch (\Exception $e) {
             DB::rollBack();
-            
+
             return redirect()
                 ->back()
                 ->withInput()
-                ->with('error', 'Erreur lors de la création du client : ' . $e->getMessage());
+                ->with('error', 'Erreur lors de la création du client : '.$e->getMessage());
         }
     }
 
     public function show(Client $client)
     {
-        $client->load(['missions' => function($query) {
+        $client->load(['missions' => function ($query) {
             $query->with(['consultant', 'fournisseur'])
-                  ->orderBy('date_debut', 'desc')
-                  ->limit(10);
+                ->orderBy('date_debut', 'desc')
+                ->limit(10);
         }]);
-        
+
+        // Une seule requête par table (au lieu de 9 requêtes count()/sum()).
+        $missionStats = $client->missions()
+            ->selectRaw(
+                'COUNT(*) AS total,
+                 COALESCE(SUM(CASE WHEN date_fin IS NULL THEN 1 ELSE 0 END), 0) AS encours,
+                 COALESCE(SUM(CASE WHEN date_fin IS NOT NULL THEN 1 ELSE 0 END), 0) AS terminees,
+                 COALESCE(SUM(prix_vente), 0) AS ca_total'
+            )
+            ->first();
+
+        $factureStats = $client->factures()
+            ->selectRaw(
+                'COUNT(*) AS total,
+                 COALESCE(SUM(CASE WHEN date_reglement IS NOT NULL THEN 1 ELSE 0 END), 0) AS reglees,
+                 COALESCE(SUM(CASE WHEN date_reglement IS NULL THEN 1 ELSE 0 END), 0) AS impayees,
+                 COALESCE(SUM(montant_ttc), 0) AS montant_total,
+                 COALESCE(SUM(CASE WHEN date_reglement IS NOT NULL THEN montant_ttc ELSE 0 END), 0) AS montant_regle'
+            )
+            ->first();
+
         $stats = [
-            'missions_total' => $client->missions()->count(),
-            'missions_encours' => $client->missions()->whereNull('date_fin')->count(),
-            'missions_terminees' => $client->missions()->whereNotNull('date_fin')->count(),
-            'ca_total' => $client->missions()->sum('prix_vente'),
-            'factures_total' => $client->factures()->count(),
-            'factures_reglees' => $client->factures()->whereNotNull('date_reglement')->count(),
-            'factures_impayees' => $client->factures()->whereNull('date_reglement')->count(),
-            'factures_montant_total' => $client->factures()->sum('montant_ttc'),
-            'factures_montant_regle' => $client->factures()->whereNotNull('date_reglement')->sum('montant_ttc'),
+            'missions_total' => (int) $missionStats->total,
+            'missions_encours' => (int) $missionStats->encours,
+            'missions_terminees' => (int) $missionStats->terminees,
+            'ca_total' => (float) $missionStats->ca_total,
+            'factures_total' => (int) $factureStats->total,
+            'factures_reglees' => (int) $factureStats->reglees,
+            'factures_impayees' => (int) $factureStats->impayees,
+            'factures_montant_total' => (float) $factureStats->montant_total,
+            'factures_montant_regle' => (float) $factureStats->montant_regle,
         ];
 
         $missionsParAnnee = $client->missions()
@@ -206,7 +239,7 @@ class ClientController extends Controller
 
         $annees = $missionsParAnnee->pluck('annee')->merge($facturesParAnnee->pluck('annee'))->unique()->sort()->values();
 
-        $evolution = $annees->map(fn($annee) => [
+        $evolution = $annees->map(fn ($annee) => [
             'annee' => $annee,
             'nb_missions' => $missionsParAnnee->where('annee', $annee)->first()->nb_missions ?? 0,
             'ca' => $missionsParAnnee->where('annee', $annee)->first()->ca ?? 0,
@@ -220,7 +253,7 @@ class ClientController extends Controller
     public function edit(Client $client)
     {
         $devises = ['MAD', 'EUR', 'USD', 'GBP', 'CAD'];
-        
+
         return view('clients.edit', compact('client', 'devises'));
     }
 
@@ -228,22 +261,22 @@ class ClientController extends Controller
     {
         try {
             DB::beginTransaction();
-            
+
             $client->update($request->validated());
-            
+
             DB::commit();
-            
+
             return redirect()
                 ->route('clients.index', $this->filtresCourants($request))
                 ->with('success', 'Client mis à jour avec succès.');
-                
+
         } catch (\Exception $e) {
             DB::rollBack();
-            
+
             return redirect()
                 ->back()
                 ->withInput()
-                ->with('error', 'Erreur lors de la mise à jour du client : ' . $e->getMessage());
+                ->with('error', 'Erreur lors de la mise à jour du client : '.$e->getMessage());
         }
     }
 
@@ -255,33 +288,33 @@ class ClientController extends Controller
                     ->back()
                     ->with('error', 'Impossible de supprimer ce client car il est lié à des missions.');
             }
-            
+
             DB::beginTransaction();
-            
+
             $client->delete();
-            
+
             DB::commit();
-            
+
             return redirect()
                 ->route('clients.index', $this->filtresCourants($request))
                 ->with('success', 'Client supprimé avec succès.');
-                
+
         } catch (\Exception $e) {
             DB::rollBack();
-            
+
             return redirect()
                 ->back()
-                ->with('error', 'Erreur lors de la suppression du client : ' . $e->getMessage());
+                ->with('error', 'Erreur lors de la suppression du client : '.$e->getMessage());
         }
     }
 
     public function checkIdentification(Request $request)
     {
         $exists = Client::where('num_identification', $request->num_identification)
-            ->when($request->id, fn($q) => $q->where('id', '!=', $request->id))
+            ->when($request->id, fn ($q) => $q->where('id', '!=', $request->id))
             ->exists();
-            
-        return response()->json(['unique' => !$exists]);
+
+        return response()->json(['unique' => ! $exists]);
     }
 
     /**

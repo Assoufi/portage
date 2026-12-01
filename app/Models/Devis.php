@@ -173,10 +173,15 @@ class Devis extends Model
 
     public function scopeRecherche($query, $terme)
     {
-        return $query->where('numero_devis', 'LIKE', "%{$terme}%")
-            ->orWhere('description', 'LIKE', "%{$terme}%")
-            ->orWhereHas('client', fn ($q) => $q->where('nom', 'LIKE', "%{$terme}%"))
-            ->orWhereHas('fournisseur', fn ($q) => $q->where('nom', 'LIKE', "%{$terme}%"))
-            ->orWhereHas('mission', fn ($q) => $q->where('titre', 'LIKE', "%{$terme}%"));
+        $like = '%'.trim((string) $terme).'%';
+
+        // Regroupement des OR : préserve les filtres et le scope SoftDeletes.
+        return $query->where(function ($q) use ($like) {
+            $q->where('numero_devis', 'LIKE', $like)
+                ->orWhere('description', 'LIKE', $like)
+                ->orWhereHas('client', fn ($c) => $c->where('nom', 'LIKE', $like))
+                ->orWhereHas('fournisseur', fn ($f) => $f->where('nom', 'LIKE', $like))
+                ->orWhereHas('mission', fn ($m) => $m->where('titre', 'LIKE', $like));
+        });
     }
 }

@@ -42,14 +42,19 @@ class DevisController extends Controller
             $query->recherche($request->recherche);
         }
 
-        $sort = $request->get('sort', 'date_devis');
-        $direction = $request->get('direction', 'desc');
-        $query->orderBy($sort, $direction);
+        // Tri : colonnes autorisées uniquement.
+        $colonnesTriables = ['numero_devis', 'date_devis', 'total_ht', 'created_at'];
+        $sort = in_array($request->get('sort'), $colonnesTriables, true)
+            ? $request->get('sort')
+            : 'date_devis';
+        $direction = strtolower((string) $request->get('direction', 'desc')) === 'asc'
+            ? 'asc'
+            : 'desc';
 
-        $devis = $query->paginate(15)->withQueryString();
-        $clients = Client::actif()->orderBy('nom')->get();
-        $missions = Mission::orderBy('titre')->get();
-        $fournisseurs = Fournisseur::actif()->orderBy('nom')->get();
+        $devis = $query->orderBy($sort, $direction)->paginate(15)->withQueryString();
+        $clients = Client::actif()->orderBy('nom')->get(['id', 'nom']);
+        $missions = Mission::orderBy('titre')->get(['id', 'titre']);
+        $fournisseurs = Fournisseur::actif()->orderBy('nom')->get(['id', 'nom']);
         $stats = $this->devisService->getStats();
 
         return view('devis.index', compact('devis', 'clients', 'missions', 'fournisseurs', 'stats'));

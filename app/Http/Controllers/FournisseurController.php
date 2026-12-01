@@ -29,11 +29,16 @@ class FournisseurController extends Controller
             $request->statut == 'actif' ? $query->actif() : $query->inactif();
         }
 
-        $sort = $request->get('sort', 'created_at');
-        $direction = $request->get('direction', 'desc');
-        $query->orderBy($sort, $direction);
+        // Tri : colonnes autorisées uniquement.
+        $colonnesTriables = ['nom', 'email', 'ice', 'taux', 'statut', 'created_at'];
+        $sort = in_array($request->get('sort'), $colonnesTriables, true)
+            ? $request->get('sort')
+            : 'created_at';
+        $direction = strtolower((string) $request->get('direction', 'desc')) === 'asc'
+            ? 'asc'
+            : 'desc';
 
-        $fournisseurs = $query->paginate(15)->withQueryString();
+        $fournisseurs = $query->orderBy($sort, $direction)->paginate(15)->withQueryString();
 
         return view('fournisseurs.index', compact('fournisseurs'));
     }
@@ -76,16 +81,36 @@ class FournisseurController extends Controller
                 ->limit(10);
         }]);
 
+        // Une seule requête par table (au lieu de 9 requêtes count()/sum()).
+        $missionStats = $fournisseur->missions()
+            ->selectRaw(
+                'COUNT(*) AS total,
+                 COALESCE(SUM(CASE WHEN date_fin IS NULL THEN 1 ELSE 0 END), 0) AS encours,
+                 COALESCE(SUM(CASE WHEN date_fin IS NOT NULL THEN 1 ELSE 0 END), 0) AS terminees,
+                 COALESCE(SUM(tjm * taux), 0) AS cout_total'
+            )
+            ->first();
+
+        $factureStats = $fournisseur->factures()
+            ->selectRaw(
+                'COUNT(*) AS total,
+                 COALESCE(SUM(CASE WHEN date_reglement IS NOT NULL THEN 1 ELSE 0 END), 0) AS reglees,
+                 COALESCE(SUM(CASE WHEN date_reglement IS NULL THEN 1 ELSE 0 END), 0) AS impayees,
+                 COALESCE(SUM(montant_ttc), 0) AS montant_total,
+                 COALESCE(SUM(CASE WHEN date_reglement IS NOT NULL THEN montant_ttc ELSE 0 END), 0) AS montant_regle'
+            )
+            ->first();
+
         $stats = [
-            'missions_total' => $fournisseur->missions()->count(),
-            'missions_encours' => $fournisseur->missions()->whereNull('date_fin')->count(),
-            'missions_terminees' => $fournisseur->missions()->whereNotNull('date_fin')->count(),
-            'cout_total' => $fournisseur->missions()->sum(DB::raw('tjm * taux')),
-            'factures_total' => $fournisseur->factures()->count(),
-            'factures_reglees' => $fournisseur->factures()->whereNotNull('date_reglement')->count(),
-            'factures_impayees' => $fournisseur->factures()->whereNull('date_reglement')->count(),
-            'factures_montant_total' => $fournisseur->factures()->sum('montant_ttc'),
-            'factures_montant_regle' => $fournisseur->factures()->whereNotNull('date_reglement')->sum('montant_ttc'),
+            'missions_total' => (int) $missionStats->total,
+            'missions_encours' => (int) $missionStats->encours,
+            'missions_terminees' => (int) $missionStats->terminees,
+            'cout_total' => (float) $missionStats->cout_total,
+            'factures_total' => (int) $factureStats->total,
+            'factures_reglees' => (int) $factureStats->reglees,
+            'factures_impayees' => (int) $factureStats->impayees,
+            'factures_montant_total' => (float) $factureStats->montant_total,
+            'factures_montant_regle' => (float) $factureStats->montant_regle,
         ];
 
         $missionsParAnnee = $fournisseur->missions()

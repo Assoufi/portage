@@ -2,10 +2,10 @@
 
 namespace App\Models;
 
+use App\Enums\ModePaiement;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use App\Enums\ModePaiement;
 
 class Repartition extends Model
 {
@@ -105,7 +105,12 @@ class Repartition extends Model
 
     public function scopeRecherche($query, $terme)
     {
-        return $query->whereHas('consultant', fn($q) => $q->where('nom', 'LIKE', "%{$terme}%"))
-            ->orWhereHas('paiement', fn($q) => $q->where('reference', 'LIKE', "%{$terme}%"));
+        $like = '%'.trim((string) $terme).'%';
+
+        // Regroupement des OR : préserve les filtres et le scope SoftDeletes.
+        return $query->where(function ($q) use ($like) {
+            $q->whereHas('consultant', fn ($c) => $c->where('nom', 'LIKE', $like))
+                ->orWhereHas('paiement', fn ($p) => $p->where('reference', 'LIKE', $like));
+        });
     }
 }

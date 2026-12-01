@@ -106,9 +106,14 @@ class Consultant extends Model
 
     public function scopeRecherche($query, $terme)
     {
-        return $query->where('nom', 'LIKE', "%{$terme}%")
-            ->orWhere('cin', 'LIKE', "%{$terme}%")
-            ->orWhere('email', 'LIKE', "%{$terme}%")
-            ->orWhere('tel', 'LIKE', "%{$terme}%");
+        $like = '%'.trim((string) $terme).'%';
+
+        // Regroupement des OR : préserve les filtres statut et SoftDeletes.
+        return $query->where(function ($q) use ($like) {
+            $q->where('nom', 'LIKE', $like)
+                ->orWhere('cin', 'LIKE', $like)
+                ->orWhere('email', 'LIKE', $like)
+                ->orWhere('tel', 'LIKE', $like);
+        });
     }
 }
