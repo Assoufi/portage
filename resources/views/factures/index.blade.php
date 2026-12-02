@@ -13,7 +13,7 @@
                 Dispatcher
             </button>
             <a href="{{ route('livraisons.generation') }}"
-               class="bg-blue-600 hover:bg-teal-800 text-white font-bold py-2 px-4 rounded-lg transition duration-300"
+               class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg transition duration-300"
                title="Créer un bon de livraison pour plusieurs factures">
                 Générer les BL
             </a>
@@ -43,6 +43,7 @@
         </div>
     @endif
 
+    
     <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
         <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg p-4">
             <p class="text-sm text-gray-600">Total factures</p>

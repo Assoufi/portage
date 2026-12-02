@@ -9,7 +9,7 @@
         </h2>
         <div class="flex gap-2">
             <a href="{{ route('livraisons.generation') }}"
-               class="bg-teal-600 hover:bg-teal-800 text-white font-bold py-2 px-4 rounded-lg transition duration-300"
+               class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg transition duration-300"
                title="Créer un bon de livraison pour plusieurs factures">
                 Création groupée
             </a>

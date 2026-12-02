@@ -91,7 +91,8 @@ class LivraisonTest extends TestCase
             ->assertSee($factureSansBl->numero_facture)
             ->assertSee($factureAvecBl->numero_facture)
             ->assertSee('À générer')
-            ->assertSee('BL existant');
+            ->assertSee('BL existant')
+            ->assertSee('Générer les BL');
     }
 
     public function test_generation_en_masse_cree_les_bl_et_ignore_les_existants(): void
