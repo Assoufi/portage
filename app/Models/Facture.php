@@ -84,6 +84,11 @@ class Facture extends Model
         return $this->hasMany(Avoir::class, 'facture_id');
     }
 
+    public function livraisons(): HasMany
+    {
+        return $this->hasMany(Livraison::class, 'facture_id');
+    }
+
     public function getMontantAvoirsAttribute(): float
     {
         return (float) ($this->avoirs_sum_montant_ttc ?? $this->avoirs()->sum('montant_ttc'));

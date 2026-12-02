@@ -11,6 +11,7 @@ use App\Http\Controllers\DatabaseScriptController;
 use App\Http\Controllers\DevisController;
 use App\Http\Controllers\FactureController;
 use App\Http\Controllers\FournisseurController;
+use App\Http\Controllers\LivraisonController;
 use App\Http\Controllers\MissionController;
 use App\Http\Controllers\PaiementController;
 use App\Http\Controllers\ProfileController;
@@ -96,6 +97,17 @@ Route::middleware(['auth'])->group(function () {
     Route::get('factures/{facture}/cloner-donnees', [FactureController::class, 'clonerDonnees'])
         ->name('factures.cloner-donnees');
     Route::resource('factures', FactureController::class);
+
+    // Routes pour les Bons de Livraison (menu Factures)
+    // Déclarées avant la resource : sinon "livraisons/{livraison}" intercepte
+    // "livraisons/generation" et tente de lier la chaîne comme ID de livraison.
+    Route::get('livraisons/generation', [LivraisonController::class, 'generation'])
+        ->name('livraisons.generation');
+    Route::post('livraisons/generation', [LivraisonController::class, 'genererEnMasse'])
+        ->name('livraisons.generation.store');
+    Route::get('livraisons/{livraison}/pdf', [LivraisonController::class, 'pdf'])
+        ->name('livraisons.pdf');
+    Route::resource('livraisons', LivraisonController::class);
 
     // Routes pour les Avoirs (menu Comptabilité)
     Route::get('avoirs/facture/{facture}/donnees', [AvoirController::class, 'donnees'])

@@ -12,6 +12,11 @@
                     class="bg-purple-500 hover:bg-purple-700 text-white font-bold py-2 px-4 rounded-lg transition duration-300">
                 Dispatcher
             </button>
+            <a href="{{ route('livraisons.generation') }}"
+               class="bg-blue-600 hover:bg-teal-800 text-white font-bold py-2 px-4 rounded-lg transition duration-300"
+               title="Créer un bon de livraison pour plusieurs factures">
+                Générer les BL
+            </a>
             <button onclick="document.getElementById('importExcelModal').classList.remove('hidden')"
                     class="bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-lg transition duration-300">
                 Importer Excel

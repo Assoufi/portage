@@ -301,7 +301,7 @@ class FactureController extends Controller
 
     public function show(Facture $facture)
     {
-        $facture->load(['client', 'fournisseur', 'consultant', 'details']);
+        $facture->load(['client', 'fournisseur', 'consultant', 'details', 'livraisons']);
 
         return view('factures.show', compact('facture'));
     }

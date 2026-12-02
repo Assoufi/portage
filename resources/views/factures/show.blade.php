@@ -16,6 +16,18 @@
                class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg transition duration-300">
                 Imprimer non signée
             </a>
+            @php($livraisonExistante = $facture->livraisons->first())
+            @if($livraisonExistante)
+                <a href="{{ route('livraisons.show', $livraisonExistante) }}"
+                   class="bg-teal-600 hover:bg-teal-800 text-white font-bold py-2 px-4 rounded-lg transition duration-300">
+                    Bon de livraison {{ $livraisonExistante->numero_bl }}
+                </a>
+            @else
+                <a href="{{ route('livraisons.create', ['facture_id' => $facture->id]) }}"
+                   class="bg-purple-600 hover:bg-teal-800 text-white font-bold py-2 px-4 rounded-lg transition duration-300">
+                    Créer un bon de livraison
+                </a>
+            @endif
             <a href="{{ route('factures.edit', $facture) . (request()->getQueryString() ? '?' . request()->getQueryString() : '') }}"
                class="bg-yellow-500 hover:bg-yellow-700 text-white font-bold py-2 px-4 rounded-lg transition duration-300">
                 Modifier
