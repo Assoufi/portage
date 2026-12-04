@@ -183,10 +183,7 @@
                 @endif
                 @if($client?->type_identification && $client?->num_identification)
                     <b>{{ $client->type_identification }} :</b> {{ $client->num_identification }}<br>
-                @endif
-                @if($consultant?->nom)
-                    <b>Consultant :</b> {{ $consultant->nom }}<br>
-                @endif
+                @endif                
             </td>
             <td style="width: 4%;"></td>
             <td class="info-box" style="width: 48%;">
