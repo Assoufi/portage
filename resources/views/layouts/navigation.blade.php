@@ -238,9 +238,7 @@
                     <x-responsive-nav-link :href="route('repartitions.index')" :active="request()->routeIs('repartitions.*')">
                         Répartitions
                     </x-responsive-nav-link>
-                    <x-responsive-nav-link :href="route('avoirs.index')" :active="request()->routeIs('avoirs.*')">
-                        Avoirs
-                    </x-responsive-nav-link>
+                    
                 </div>
             </div>
 
@@ -260,6 +258,12 @@
                     <x-responsive-nav-link :href="route('livraisons.index')" :active="request()->routeIs('livraisons.*')">
                         Bon Livraison
                     </x-responsive-nav-link>
+                    <x-responsive-nav-link :href="route('devis.index')" :active="request()->routeIs('devis.*')">
+                        Devis
+                    </x-responsive-nav-link>
+                    <x-responsive-nav-link :href="route('avoirs.index')" :active="request()->routeIs('avoirs.*')">
+                        Avoirs
+                    </x-responsive-nav-link>
                 </div>
             </div>
 
@@ -276,9 +280,7 @@
                     <x-responsive-nav-link :href="route('attestations.index')" :active="request()->routeIs('attestations.*')">
                         Attestation de mission
                     </x-responsive-nav-link>
-                    <x-responsive-nav-link :href="route('devis.index')" :active="request()->routeIs('devis.*')">
-                        Devis
-                    </x-responsive-nav-link>
+                    
                     @if(auth()->user()?->is_admin)
                         <x-responsive-nav-link :href="route('database.index')" :active="request()->routeIs('database.*')">
                             Database
