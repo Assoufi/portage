@@ -61,7 +61,7 @@
                     <div class="flex items-center">
                         <x-dropdown align="left" width="w-56">
                             <x-slot name="trigger">
-                                <button class="inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium leading-5 transition duration-150 ease-in-out focus:outline-none {{ request()->routeIs('paiements.*') || request()->routeIs('repartitions.*') || request()->routeIs('avoirs.*') ? 'border-indigo-400 text-gray-900' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300' }}">
+                                <button class="inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium leading-5 transition duration-150 ease-in-out focus:outline-none {{ request()->routeIs('paiements.*') || request()->routeIs('repartitions.*') ? 'border-indigo-400 text-gray-900' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300' }}">
                                     <span>Comptabilité</span>
                                     <svg class="fill-current h-4 w-4 ml-1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
                                         <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
@@ -78,10 +78,6 @@
                                                  class="{{ request()->routeIs('repartitions.*') ? 'bg-gray-100' : '' }}">
                                     Répartitions
                                 </x-dropdown-link>
-                                <x-dropdown-link :href="route('avoirs.index')"
-                                                 class="{{ request()->routeIs('avoirs.*') ? 'bg-gray-100' : '' }}">
-                                    Avoirs
-                                </x-dropdown-link>
                             </x-slot>
                         </x-dropdown>
                     </div>
@@ -90,7 +86,7 @@
                     <div class="flex items-center">
                         <x-dropdown align="left" width="w-56">
                             <x-slot name="trigger">
-                                <button class="inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium leading-5 transition duration-150 ease-in-out focus:outline-none {{ request()->routeIs('factures.*') || request()->routeIs('livraisons.*') ? 'border-indigo-400 text-gray-900' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300' }}">
+                                <button class="inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium leading-5 transition duration-150 ease-in-out focus:outline-none {{ request()->routeIs('factures.*') || request()->routeIs('livraisons.*') || request()->routeIs('devis.*') || request()->routeIs('avoirs.*') ? 'border-indigo-400 text-gray-900' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300' }}">
                                     <span>Factures</span>
                                     <svg class="fill-current h-4 w-4 ml-1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
                                         <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
@@ -107,6 +103,14 @@
                                                  class="{{ request()->routeIs('livraisons.*') ? 'bg-gray-100' : '' }}">
                                     Bon Livraison
                                 </x-dropdown-link>
+                                <x-dropdown-link :href="route('devis.index')"
+                                                 class="{{ request()->routeIs('devis.*') ? 'bg-gray-100' : '' }}">
+                                    Devis
+                                </x-dropdown-link>
+                                <x-dropdown-link :href="route('avoirs.index')"
+                                                 class="{{ request()->routeIs('avoirs.*') ? 'bg-gray-100' : '' }}">
+                                    Avoirs
+                                </x-dropdown-link>
                             </x-slot>
                         </x-dropdown>
                     </div>
@@ -115,7 +119,7 @@
                     <div class="flex items-center">
                         <x-dropdown align="left" width="w-56">
                             <x-slot name="trigger">
-                                <button class="inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium leading-5 transition duration-150 ease-in-out focus:outline-none {{ request()->routeIs('attestations.*') || request()->routeIs('devis.*') || request()->routeIs('database.*') ? 'border-indigo-400 text-gray-900' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300' }}">
+                                <button class="inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium leading-5 transition duration-150 ease-in-out focus:outline-none {{ request()->routeIs('attestations.*') || request()->routeIs('database.*') ? 'border-indigo-400 text-gray-900' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300' }}">
                                     <span>Documents</span>
                                     <svg class="fill-current h-4 w-4 ml-1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
                                         <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
@@ -127,10 +131,6 @@
                                 <x-dropdown-link :href="route('attestations.index')"
                                                  class="{{ request()->routeIs('attestations.*') ? 'bg-gray-100' : '' }}">
                                     Attestation de mission
-                                </x-dropdown-link>
-                                <x-dropdown-link :href="route('devis.index')"
-                                                 class="{{ request()->routeIs('devis.*') ? 'bg-gray-100' : '' }}">
-                                    Devis
                                 </x-dropdown-link>
                                 @if(auth()->user()?->is_admin)
                                     <x-dropdown-link :href="route('database.index')"
@@ -225,7 +225,7 @@
             <!-- Sous-menu Comptabilité responsive -->
             <div x-data="{ comptabiliteOpen: false }" @click.outside="comptabiliteOpen = false" @keydown.escape.stop="comptabiliteOpen = false">
                 <button @click="comptabiliteOpen = !comptabiliteOpen"
-                        class="w-full flex items-center justify-between px-4 py-2 text-base font-medium {{ request()->routeIs('paiements.*') || request()->routeIs('repartitions.*') || request()->routeIs('avoirs.*') ? 'text-gray-900' : 'text-gray-500 hover:text-gray-700' }} hover:bg-gray-100 focus:outline-none transition duration-150">
+                        class="w-full flex items-center justify-between px-4 py-2 text-base font-medium {{ request()->routeIs('paiements.*') || request()->routeIs('repartitions.*') ? 'text-gray-900' : 'text-gray-500 hover:text-gray-700' }} hover:bg-gray-100 focus:outline-none transition duration-150">
                     <span>Comptabilité</span>
                     <svg class="w-4 h-4 transition-transform" :class="{'rotate-180': comptabiliteOpen}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -245,7 +245,7 @@
             <!-- Sous-menu Factures responsive -->
             <div x-data="{ facturesOpen: false }" @click.outside="facturesOpen = false" @keydown.escape.stop="facturesOpen = false">
                 <button @click="facturesOpen = !facturesOpen"
-                        class="w-full flex items-center justify-between px-4 py-2 text-base font-medium {{ request()->routeIs('factures.*') || request()->routeIs('livraisons.*') ? 'text-gray-900' : 'text-gray-500 hover:text-gray-700' }} hover:bg-gray-100 focus:outline-none transition duration-150">
+                        class="w-full flex items-center justify-between px-4 py-2 text-base font-medium {{ request()->routeIs('factures.*') || request()->routeIs('livraisons.*') || request()->routeIs('devis.*') || request()->routeIs('avoirs.*') ? 'text-gray-900' : 'text-gray-500 hover:text-gray-700' }} hover:bg-gray-100 focus:outline-none transition duration-150">
                     <span>Factures</span>
                     <svg class="w-4 h-4 transition-transform" :class="{'rotate-180': facturesOpen}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -270,7 +270,7 @@
             <!-- Sous-menu Documents responsive -->
             <div x-data="{ documentsOpen: false }" @click.outside="documentsOpen = false" @keydown.escape.stop="documentsOpen = false">
                 <button @click="documentsOpen = !documentsOpen"
-                        class="w-full flex items-center justify-between px-4 py-2 text-base font-medium {{ request()->routeIs('attestations.*') || request()->routeIs('devis.*') || request()->routeIs('database.*') ? 'text-gray-900' : 'text-gray-500 hover:text-gray-700' }} hover:bg-gray-100 focus:outline-none transition duration-150">
+                        class="w-full flex items-center justify-between px-4 py-2 text-base font-medium {{ request()->routeIs('attestations.*') || request()->routeIs('database.*') ? 'text-gray-900' : 'text-gray-500 hover:text-gray-700' }} hover:bg-gray-100 focus:outline-none transition duration-150">
                     <span>Documents</span>
                     <svg class="w-4 h-4 transition-transform" :class="{'rotate-180': documentsOpen}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
