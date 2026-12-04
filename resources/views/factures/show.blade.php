@@ -10,11 +10,11 @@
 <div class="space-x-2">
             <a href="{{ route('factures.pdf', $facture) }}" target="_blank"
                class="bg-gray-600 hover:bg-gray-800 text-white font-bold py-2 px-4 rounded-lg transition duration-300">
-                Imprimer signée
+                PDF signée
             </a>
             <a href="{{ route('factures.pdf', ['facture' => $facture, 'signe' => 0]) }}" target="_blank"
                class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg transition duration-300">
-                Imprimer non signée
+                PDF non signée
             </a>
             @php($livraisonExistante = $facture->livraisons->first())
             @if($livraisonExistante)
@@ -25,7 +25,7 @@
             @else
                 <a href="{{ route('livraisons.create', ['facture_id' => $facture->id]) }}"
                    class="bg-purple-600 hover:bg-purple-800 text-white font-bold py-2 px-4 rounded-lg transition duration-300">
-                    Créer un bon de livraison
+                    Créer un BL
                 </a>
             @endif
             <a href="{{ route('factures.edit', $facture) . (request()->getQueryString() ? '?' . request()->getQueryString() : '') }}"
