@@ -124,6 +124,7 @@ class CommandeControllerTest extends TestCase
         $response->assertSee('Mission pre-liee');
         $response->assertSee($mission->client->nom);
         $response->assertSee($mission->consultant->nom);
+        $response->assertSee('\u0022missionId\u0022:\u0022'.$mission->id.'\u0022', false);
     }
 
     public function test_commandes_store_validates_required_fields(): void

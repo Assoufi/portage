@@ -1,7 +1,7 @@
 @push('scripts')
     <script>
         window.commandeConfig = @js([
-            'missionId' => old('mission_id', $commande->mission_id),
+            'missionId' => (string) old('mission_id', $commande->mission_id ?? ''),
             'fournisseur' => '',
             'numCommande' => old('num_commande', $commande->num_commande),
             'dateCommande' => old('date_commande', $commande->date_commande?->format('Y-m-d') ?? date('Y-m-d')),
@@ -17,7 +17,7 @@
 
         function commandeForm(config) {
             return {
-                mission_id: config.missionId || '',
+                mission_id: String(config.missionId || ''),
                 client_id: '',
                 consultant_id: '',
                 fournisseur: config.fournisseur || '',
@@ -39,6 +39,19 @@
                     if (mission) {
                         this.appliquerMission(mission, !this.tjm);
                     }
+
+                    // Les options étant rendues par x-for, x-model peut s'appliquer
+                    // avant leur création : on resélectionne après le rendu.
+                    this.$nextTick(() => {
+                        const mission = document.getElementById('mission_id');
+                        if (mission) mission.value = String(this.mission_id);
+
+                        const client = document.getElementById('client_filter');
+                        if (client) client.value = String(this.client_id);
+
+                        const consultant = document.getElementById('consultant_filter');
+                        if (consultant) consultant.value = String(this.consultant_id);
+                    });
                 },
 
                 get selectionVerrouillee() {
