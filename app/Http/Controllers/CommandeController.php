@@ -58,9 +58,14 @@ class CommandeController extends Controller
         return view('commandes.index', compact('commandes', 'missions', 'stats'));
     }
 
-    public function create()
+    public function create(Request $request)
     {
         $commande = new Commande;
+
+        // Permet de pré-lier une commande à une mission depuis missions/show ou missions/edit.
+        if ($request->filled('mission_id')) {
+            $commande->mission_id = $request->integer('mission_id');
+        }
 
         return view('commandes.create', array_merge(
             compact('commande'),
@@ -138,17 +143,20 @@ class CommandeController extends Controller
      */
     private function formData(?Commande $commande = null): array
     {
-        $missions = Mission::query()
-            ->where(function ($q) use ($commande) {
-                $q->enCours();
+        $missionsQuery = Mission::query()->with('fournisseur');
 
-                if ($commande?->mission_id) {
-                    $q->orWhere('id', $commande->mission_id);
-                }
-            })
-            ->with('fournisseur')
-            ->orderBy('titre')
-            ->get();
+        if ($commande?->mission_id) {
+            // En édition (ou mission pré-liée depuis missions/show|edit), on conserve
+            // la mission ciblée même si elle n'est plus active.
+            $missionsQuery->where(function ($q) use ($commande) {
+                $q->enCours()->orWhere('id', $commande->mission_id);
+            });
+        } else {
+            // En création, uniquement les missions actives (en cours).
+            $missionsQuery->enCours();
+        }
+
+        $missions = $missionsQuery->orderBy('titre')->get();
 
         // Clients et consultants ayant au moins une mission proposée, afin de
         // filtrer la liste des missions sans proposer de valeurs inutiles.

@@ -111,7 +111,7 @@
                 <thead class="bg-gray-50">
                     <tr>                        
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                            Mission
+                            Titre / ID
                         </th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                             Consultant / Fournisseur
@@ -137,12 +137,14 @@
                     @forelse($missions as $mission)
                         <tr class="hover:bg-gray-50 transition duration-150">                            
                             <td class="px-6 py-4 whitespace-nowrap">
-                                <div class="text-sm font-medium text-gray-900">{{ $mission->titre ?: 'Mission #' . $mission->id }}</div>
-                                <div class="text-sm text-gray-500">#{{ $mission->id }}</div>
+                                <div class="text-sm font-medium text-gray-900">
+                                    {{ $mission->titre ?: 'Mission' }} / #{{ $mission->id }}
+                                </div>
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap">
-                                <div class="text-sm font-medium text-gray-900">{{ $mission->consultant?->nom ?? '—' }}</div>
-                                <div class="text-sm text-gray-500">{{ $mission->fournisseur?->nom ?? '—' }}</div>
+                                <div class="text-sm font-medium text-gray-900">
+                                    {{ $mission->consultant?->nom ?? '—' }} / {{ $mission->fournisseur?->nom ?? '—' }}
+                                </div>
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap">
                                 <div class="text-sm text-gray-900">

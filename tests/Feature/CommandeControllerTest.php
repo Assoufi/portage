@@ -109,6 +109,23 @@ class CommandeControllerTest extends TestCase
         $response->assertSee($mission->fournisseur->nom);
     }
 
+    public function test_commandes_create_prelinks_mission_from_query(): void
+    {
+        $user = User::factory()->create();
+        $mission = Mission::factory()->create([
+            'titre' => 'Mission pre-liee',
+            'date_debut' => now()->subYear(),
+            'date_fin' => now()->subMonths(6),
+        ]);
+
+        $response = $this->actingAs($user)->get('/commandes/create?mission_id='.$mission->id);
+
+        $response->assertOk();
+        $response->assertSee('Mission pre-liee');
+        $response->assertSee($mission->client->nom);
+        $response->assertSee($mission->consultant->nom);
+    }
+
     public function test_commandes_store_validates_required_fields(): void
     {
         $user = User::factory()->create();

@@ -37,7 +37,7 @@
                         item => String(item.id) === String(this.mission_id)
                     );
                     if (mission) {
-                        this.appliquerMission(mission, false);
+                        this.appliquerMission(mission, !this.tjm);
                     }
                 },
 
