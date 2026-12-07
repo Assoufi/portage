@@ -57,6 +57,14 @@
                 </div>
 
                 <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Numéro(s) de facture</label>
+                    <input type="text" name="numero_facture" value="{{ request('numero_facture') }}"
+                           placeholder="2026-0001, 2026-0002…"
+                           title="Séparez plusieurs numéros par une virgule"
+                           class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-300 focus:ring focus:ring-blue-200">
+                </div>
+
+                <div>
                     <label class="block text-sm font-medium text-gray-700 mb-2">Client</label>
                     <select name="client_id" class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-300 focus:ring focus:ring-blue-200">
                         <option value="">Tous</option>
@@ -99,7 +107,7 @@
                     <button type="submit" class="flex-1 bg-gray-500 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded-lg transition duration-300">
                         Filtrer
                     </button>
-                    @if(request()->anyFilled(['facture_id', 'client_id', 'statut', 'date_debut', 'date_fin', 'recherche']))
+                    @if(request()->anyFilled(['facture_id', 'numero_facture', 'client_id', 'statut', 'date_debut', 'date_fin', 'recherche']))
                         <a href="{{ route('livraisons.index') }}" class="flex-1 bg-red-500 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-lg text-center transition duration-300">
                             Réinitialiser
                         </a>

@@ -630,7 +630,7 @@ class FactureController extends Controller
         $consultants = Consultant::actif()->orderBy('nom')->get();
         // Eager loading pour afficher les data-attributes (fournisseur, client,
         // consultant, délai et mode de paiement du client) sur les options Mission.
-        $missions = Mission::with(['client', 'fournisseur', 'consultant'])->orderBy('date_debut', 'desc')->get();
+        $missions = Mission::with(['client', 'fournisseur', 'consultant'])->orderBy('titre')->get();
 
         $detailsJson = $facture->details->map(fn ($d) => [
             'designation' => $d->designation,

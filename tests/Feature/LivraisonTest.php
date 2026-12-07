@@ -54,6 +54,38 @@ class LivraisonTest extends TestCase
             ->assertSee($facture->numero_facture);
     }
 
+    public function test_index_recherche_par_plusieurs_numeros_facture(): void
+    {
+        $factureA = $this->creerFacture();
+        $factureB = $this->creerFacture();
+        $factureC = $this->creerFacture();
+
+        $livraisonA = Livraison::create([
+            'facture_id' => $factureA->id,
+            'numero_bl' => 'BL-2026-A001',
+            'date_bl' => '2026-03-20',
+        ]);
+        $livraisonB = Livraison::create([
+            'facture_id' => $factureB->id,
+            'numero_bl' => 'BL-2026-B001',
+            'date_bl' => '2026-03-21',
+        ]);
+        $livraisonC = Livraison::create([
+            'facture_id' => $factureC->id,
+            'numero_bl' => 'BL-2026-C001',
+            'date_bl' => '2026-03-22',
+        ]);
+
+        $response = $this->actingAs($this->utilisateur())->get(route('livraisons.index', [
+            'numero_facture' => $factureA->numero_facture.','.$factureB->numero_facture,
+        ]));
+
+        $response->assertOk()
+            ->assertSee($livraisonA->numero_bl)
+            ->assertSee($livraisonB->numero_bl)
+            ->assertDontSee($livraisonC->numero_bl);
+    }
+
     public function test_creation_depuis_une_facture_preremplit_la_date_du_bl(): void
     {
         $facture = $this->creerFacture(['date_facture' => '2026-04-10']);

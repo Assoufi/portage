@@ -50,6 +50,23 @@ class LivraisonController extends Controller
             $query->whereHas('facture', fn ($q) => $q->where('client_id', $request->client_id));
         }
 
+        if ($request->filled('numero_facture')) {
+            $numeros = collect(preg_split('/[,;]+/', (string) $request->numero_facture))
+                ->map(fn ($numero) => trim($numero))
+                ->filter(fn ($numero) => $numero !== '')
+                ->values();
+
+            if ($numeros->isNotEmpty()) {
+                $query->whereHas('facture', function ($q) use ($numeros) {
+                    $q->where(function ($sub) use ($numeros) {
+                        foreach ($numeros as $numero) {
+                            $sub->orWhere('numero_facture', 'LIKE', '%'.$numero.'%');
+                        }
+                    });
+                });
+            }
+        }
+
         if ($request->filled('statut')) {
             $query->where('statut', $request->statut === '1' || $request->statut === 'actif');
         }
