@@ -45,18 +45,6 @@
         <div class="p-6">
             <form method="GET" action="{{ route('livraisons.index') }}" class="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-2">Facture</label>
-                    <select name="facture_id" class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-300 focus:ring focus:ring-blue-200">
-                        <option value="">Toutes</option>
-                        @foreach($factures as $facture)
-                            <option value="{{ $facture->id }}" {{ request('facture_id') == $facture->id ? 'selected' : '' }}>
-                                {{ $facture->numero_facture }}
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
-
-                <div>
                     <label class="block text-sm font-medium text-gray-700 mb-2">Numéro(s) de facture</label>
                     <input type="text" name="numero_facture" value="{{ request('numero_facture') }}"
                            placeholder="2026-0001, 2026-0002…"

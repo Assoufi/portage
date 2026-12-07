@@ -33,9 +33,8 @@ class LivraisonController extends Controller
 
         $stats = $this->livraisonService->getStats();
         $clients = Client::actif()->orderBy('nom')->get(['id', 'nom']);
-        $factures = Facture::orderBy('numero_facture')->get(['id', 'numero_facture']);
 
-        return view('livraisons.index', compact('livraisons', 'stats', 'clients', 'factures'));
+        return view('livraisons.index', compact('livraisons', 'stats', 'clients'));
     }
 
     private function buildIndexQuery(Request $request): Builder

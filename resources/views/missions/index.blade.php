@@ -137,13 +137,20 @@
                     @forelse($missions as $mission)
                         <tr class="hover:bg-gray-50 transition duration-150">                            
                             <td class="px-6 py-4 whitespace-nowrap">
-                                <div class="text-sm font-medium text-gray-900">
-                                    {{ $mission->titre ?: 'Mission' }} / #{{ $mission->id }}
+                                <div class="text-sm font-medium text-gray-900 max-w-xs truncate"
+                                     title="{{ $mission->titre ?: 'Mission' }}">
+                                    {{ $mission->titre ?: 'Mission' }}
+                                </div>
+                                <div class="text-sm text-gray-900">
+                                    #{{ $mission->id }}
                                 </div>
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap">
                                 <div class="text-sm font-medium text-gray-900">
-                                    {{ $mission->consultant?->nom ?? '—' }} / {{ $mission->fournisseur?->nom ?? '—' }}
+                                    {{ $mission->consultant?->nom ?? '—' }}
+                                </div>
+                                <div class="text-sm text-gray-900">
+                                    {{ $mission->fournisseur?->nom ?? '—' }}
                                 </div>
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap">
