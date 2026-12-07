@@ -5,7 +5,9 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\CommandeRequest;
+use App\Models\Client;
 use App\Models\Commande;
+use App\Models\Consultant;
 use App\Models\Mission;
 use App\Services\CommandeService;
 use Illuminate\Http\Request;
@@ -65,6 +67,7 @@ class CommandeController extends Controller
             $this->formData($commande)
         ));
     }
+
     public function store(CommandeRequest $request)
     {
         try {
@@ -143,19 +146,35 @@ class CommandeController extends Controller
                     $q->orWhere('id', $commande->mission_id);
                 }
             })
+            ->with('fournisseur')
             ->orderBy('titre')
             ->get();
 
+        // Clients et consultants ayant au moins une mission proposée, afin de
+        // filtrer la liste des missions sans proposer de valeurs inutiles.
+        $clients = Client::whereIn('id', $missions->pluck('client_id')->filter()->unique())
+            ->orderBy('nom')
+            ->get(['id', 'nom']);
+
+        $consultants = Consultant::whereIn('id', $missions->pluck('consultant_id')->filter()->unique())
+            ->orderBy('nom')
+            ->get(['id', 'nom']);
+
         return [
             'missions' => $missions,
-            // Missions exposées en JSON aux vues pour le pré-remplissage côté client
-            // (fournisseur, TJM, période) lors de la sélection d'une mission.
+            'clients' => $clients,
+            'consultants' => $consultants,
+            // Missions exposées en JSON aux vues pour le filtrage et le
+            // pré-remplissage côté client (client, consultant, fournisseur, TJM).
             'missionsData' => $missions
                 ->map(fn (Mission $mission) => [
                     'id' => $mission->id,
                     'titre' => $mission->titre,
+                    'client_id' => $mission->client_id,
+                    'consultant_id' => $mission->consultant_id,
                     'fournisseur' => $mission->fournisseur?->nom,
                     'tjm' => $mission->tjm,
+                    'prix_vente' => $mission->prix_vente,
                 ])->values(),
         ];
     }

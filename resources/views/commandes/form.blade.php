@@ -11,11 +11,15 @@
             'tjm' => old('tjm', $commande->tjm ?? ''),
             'statut' => old('statut', $commande->statut ?? 'ACTIF'),
             'missions' => $missionsData->all(),
+            'clients' => $clients->map(fn ($client) => ['id' => $client->id, 'nom' => $client->nom])->values(),
+            'consultants' => $consultants->map(fn ($consultant) => ['id' => $consultant->id, 'nom' => $consultant->nom])->values(),
         ]);
 
         function commandeForm(config) {
             return {
                 mission_id: config.missionId || '',
+                client_id: '',
+                consultant_id: '',
                 fournisseur: config.fournisseur || '',
                 num_commande: config.numCommande || '',
                 date_commande: config.dateCommande || '',
@@ -25,11 +29,27 @@
                 tjm: config.tjm || '',
                 statut: config.statut || 'ACTIF',
                 missions: config.missions || [],
+                clients: config.clients || [],
+                consultants: config.consultants || [],
 
                 init() {
-                    if (this.mission_id && !this.fournisseur) {
-                        this.onMissionChange({ target: { value: this.mission_id } });
+                    const mission = this.missions.find(
+                        item => String(item.id) === String(this.mission_id)
+                    );
+                    if (mission) {
+                        this.appliquerMission(mission, false);
                     }
+                },
+
+                get selectionVerrouillee() {
+                    return this.mission_id !== '';
+                },
+
+                get missionsFiltrees() {
+                    return this.missions.filter(mission =>
+                        (!this.client_id || String(mission.client_id) === String(this.client_id)) &&
+                        (!this.consultant_id || String(mission.consultant_id) === String(this.consultant_id))
+                    );
                 },
 
                 get montantHt() {
@@ -38,6 +58,17 @@
 
                 get montantHtFormate() {
                     return new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(this.montantHt);
+                },
+
+                appliquerMission(mission, majTjm = true) {
+                    // Le client, le consultant et le fournisseur sont dérivés de la mission.
+                    this.client_id = String(mission.client_id ?? '');
+                    this.consultant_id = String(mission.consultant_id ?? '');
+                    this.fournisseur = mission.fournisseur || '';
+
+                    if (majTjm) {
+                        this.tjm = mission.prix_vente ?? '';
+                    }
                 },
 
                 onMissionChange(event) {
@@ -51,12 +82,7 @@
                         return;
                     }
 
-                    // Le fournisseur est dérivé de la mission sélectionnée.
-                    this.fournisseur = mission.fournisseur || '';
-
-                    if (!this.tjm) {
-                        this.tjm = mission.tjm || '';
-                    }
+                    this.appliquerMission(mission);
                 },
             };
         }
@@ -64,7 +90,41 @@
 @endpush
 
 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-    <!-- Mission (pré-remplit fournisseur, TJM) -->
+    <!-- Client (filtre les missions) -->
+    <div>
+        <label for="client_filter" class="block text-sm font-medium text-gray-700 mb-2">Client</label>
+        <select id="client_filter" x-model="client_id"
+                :disabled="selectionVerrouillee"
+                :class="selectionVerrouillee ? 'bg-gray-100 text-gray-500' : 'bg-white'"
+                class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-300 focus:ring focus:ring-blue-200">
+            <option value="">Tous les clients...</option>
+            <template x-for="client in clients" :key="client.id">
+                <option :value="String(client.id)" x-text="client.nom"></option>
+            </template>
+        </select>
+        <p class="text-xs text-gray-500 mt-1">
+            Sélectionnez un client pour ne voir que ses missions en cours.
+        </p>
+    </div>
+
+    <!-- Consultant (filtre les missions) -->
+    <div>
+        <label for="consultant_filter" class="block text-sm font-medium text-gray-700 mb-2">Consultant</label>
+        <select id="consultant_filter" x-model="consultant_id"
+                :disabled="selectionVerrouillee"
+                :class="selectionVerrouillee ? 'bg-gray-100 text-gray-500' : 'bg-white'"
+                class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-300 focus:ring focus:ring-blue-200">
+            <option value="">Tous les consultants...</option>
+            <template x-for="consultant in consultants" :key="consultant.id">
+                <option :value="String(consultant.id)" x-text="consultant.nom"></option>
+            </template>
+        </select>
+        <p class="text-xs text-gray-500 mt-1">
+            Sélectionnez un consultant pour ne voir que ses missions en cours.
+        </p>
+    </div>
+
+    <!-- Mission (pré-remplit client, consultant, fournisseur, TJM) -->
     <div class="md:col-span-2">
         <label for="mission_id" class="block text-sm font-medium text-gray-700 mb-2">Mission *</label>
         <select name="mission_id" id="mission_id"
@@ -73,14 +133,13 @@
                 class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-300 focus:ring focus:ring-blue-200 @error('mission_id') border-red-500 @enderror"
                 required>
             <option value="">Sélectionner une mission...</option>
-            @foreach($missions as $mission)
-                <option value="{{ $mission->id }}" {{ old('mission_id', $commande->mission_id) == $mission->id ? 'selected' : '' }}>
-                    {{ $mission->titre ?? 'Mission #'.$mission->id }}
-                </option>
-            @endforeach
+            <template x-for="mission in missionsFiltrees" :key="mission.id">
+                <option :value="String(mission.id)" x-text="mission.titre || ('Mission #' + mission.id)"></option>
+            </template>
         </select>
         <p class="text-xs text-gray-500 mt-1">
-            Seules les missions en cours sont proposées. Le fournisseur et le TJM sont dérivés de la mission.
+            Seules les missions en cours correspondant au client et/ou au consultant sont proposées.
+            Le client, le consultant, le fournisseur et le TJM sont dérivés de la mission.
         </p>
         @error('mission_id')
             <p class="text-red-500 text-xs mt-1">{{ $message }}</p>

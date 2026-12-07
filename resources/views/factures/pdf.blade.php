@@ -154,10 +154,7 @@
             <td class="meta">
                 @if($fournisseur?->nom)
                     <span class="nom">{{ $fournisseur->nom }}</span><br>
-                @endif                
-                @if($fournisseur?->ice)
-                    ICE : {{ $fournisseur->ice }}<br>
-                @endif
+                @endif                                
                 @if($fournisseur?->rib)
                     RIB : {{ $fournisseur->rib }}<br>
                 @endif
