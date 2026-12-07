@@ -111,10 +111,10 @@
                 <thead class="bg-gray-50">
                     <tr>                        
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                            Titre / ID
+                            Consultant / ID
                         </th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                            Consultant / Fournisseur
+                            Client / Fournisseur
                         </th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                             Dates
@@ -135,8 +135,8 @@
                         <tr class="hover:bg-gray-50 transition duration-150">                            
                             <td class="px-6 py-4 whitespace-nowrap">
                                 <div class="text-sm font-medium text-gray-900 max-w-xs truncate"
-                                     title="{{ $mission->titre ?: 'Mission' }}">
-                                    {{ $mission->titre ?: 'Mission' }}
+                                     title="{{ $mission->consultant?->nom ?? '—' }}">
+                                    {{ $mission->consultant?->nom ?? '—' }}
                                 </div>
                                 <div class="text-sm text-gray-900">
                                     #{{ $mission->id }}
@@ -144,7 +144,7 @@
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap">
                                 <div class="text-sm font-medium text-gray-900">
-                                    {{ $mission->consultant?->nom ?? '—' }}
+                                    {{ $mission->client?->nom ?? '—' }}
                                 </div>
                                 <div class="text-sm text-gray-900">
                                     {{ $mission->fournisseur?->nom ?? '—' }}
