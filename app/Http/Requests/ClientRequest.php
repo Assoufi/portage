@@ -23,7 +23,7 @@ class ClientRequest extends FormRequest
                 'required',
                 'string',
                 'max:100',
-                'regex:/^[a-zA-ZÀ-ÿ\s\-\']+$/',
+                'regex:/^[a-zA-ZÀ-ÿ\s\-\'&]+$/',
             ],
             'adresse' => [
                 'nullable',
@@ -139,7 +139,7 @@ class ClientRequest extends FormRequest
         return [
             'nom.required' => 'Le nom du client est obligatoire.',
             'nom.max' => 'Le nom ne doit pas dépasser 100 caractères.',
-            'nom.regex' => 'Le nom ne doit contenir que des lettres, espaces, tirets et apostrophes.',
+            'nom.regex' => 'Le nom ne doit contenir que des lettres, espaces, tirets, apostrophes et esperluettes (&).',
 
             'adresse.max' => 'L\'adresse ne doit pas dépasser 1000 caractères.',
 

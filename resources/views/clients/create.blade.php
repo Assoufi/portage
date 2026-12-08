@@ -306,7 +306,7 @@
                 },
                 
                 validateNom() {
-                    const nomRegex = /^[a-zA-ZÀ-ÿ\s\-\']+$/;
+                    const nomRegex = /^[a-zA-ZÀ-ÿ\s\-\'&]+$/;
                     if (!this.form.nom) {
                         this.errors.nom = 'Le nom du client est obligatoire.';
                     } else if (this.form.nom.length < 2) {
@@ -314,7 +314,7 @@
                     } else if (this.form.nom.length > 100) {
                         this.errors.nom = 'Le nom ne doit pas dépasser 100 caractères.';
                     } else if (!nomRegex.test(this.form.nom)) {
-                        this.errors.nom = 'Le nom ne doit contenir que des lettres, espaces, tirets et apostrophes.';
+                        this.errors.nom = 'Le nom ne doit contenir que des lettres, espaces, tirets, apostrophes et esperluettes (&).';
                     } else {
                         delete this.errors.nom;
                     }
