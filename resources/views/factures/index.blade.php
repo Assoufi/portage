@@ -175,6 +175,14 @@
         </div>
     </div>
 
+    <div class="mb-3 text-sm text-gray-600">
+        @if(request()->anyFilled(['numero_facture', 'facture_reglee', 'periode', 'client_id', 'client_nom', 'fournisseur_id', 'consultant_id', 'consultant_nom', 'statut', 'date_debut', 'date_fin', 'date_reception', 'recherche']))
+            {{ $factures->total() }} facture{{ $factures->total() > 1 ? 's' : '' }} trouvée{{ $factures->total() > 1 ? 's' : '' }}
+        @else
+            {{ $factures->total() }} facture{{ $factures->total() > 1 ? 's' : '' }}
+        @endif
+    </div>
+
     <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
         <div class="overflow-x-auto">
             <table class="min-w-full divide-y divide-gray-200">
