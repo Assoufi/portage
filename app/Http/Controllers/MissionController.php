@@ -8,13 +8,11 @@ use App\Http\Requests\MissionRequest;
 use App\Imports\MissionsImport;
 use App\Models\Client;
 use App\Models\Consultant;
-use App\Models\Facture;
 use App\Models\Fournisseur;
 use App\Models\Mission;
-use App\Models\Paiement;
+use App\Services\DashboardService;
 use App\Services\MissionImportService;
 use App\Support\MissionImportReport;
-use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -288,166 +286,24 @@ class MissionController extends Controller
         ]);
     }
 
-    public function dashboard(Request $request)
+    public function dashboard(Request $request, DashboardService $dashboardService)
     {
-        $periode = (int) $request->input('periode', 12);
-        if (! in_array($periode, [3, 6, 12], true)) {
+        $periode = $request->has('periode') ? (int) $request->input('periode') : 12;
+        if (! in_array($periode, [0, 3, 6, 12], true)) {
             $periode = 12;
         }
 
-        $now = Carbon::now();
-        $debutMoisCourant = $now->copy()->startOfMonth();
-        $finMoisCourant = $now->copy()->endOfMonth();
-        $debutMoisPrecedent = $now->copy()->subMonthNoOverflow()->startOfMonth();
-        $finMoisPrecedent = $now->copy()->subMonthNoOverflow()->endOfMonth();
-
-        $pourcentageEvolution = function (float $actuel, float $precedent): ?float {
-            if ($precedent <= 0) {
-                return $actuel > 0 ? 100.0 : null;
-            }
-
-            return round((($actuel - $precedent) / $precedent) * 100, 1);
-        };
-
-        // Chiffre d'affaires facturé (TTC) et réellement encaissé
-        $caFactureTotal = (float) Facture::sum('montant_ttc');
-        $caEncaisseTotal = (float) Paiement::sum('montant_recu');
-
-        $caFactureMois = (float) Facture::whereBetween('date_facture', [$debutMoisCourant, $finMoisCourant])->sum('montant_ttc');
-        $caFactureMoisPrecedent = (float) Facture::whereBetween('date_facture', [$debutMoisPrecedent, $finMoisPrecedent])->sum('montant_ttc');
-
-        $caEncaisseMois = (float) Paiement::whereBetween('date_paiement', [$debutMoisCourant, $finMoisCourant])->sum('montant_recu');
-        $caEncaisseMoisPrecedent = (float) Paiement::whereBetween('date_paiement', [$debutMoisPrecedent, $finMoisPrecedent])->sum('montant_recu');
-
-        $totalMissions = Mission::count();
-        $missionsEncours = Mission::enCours()->count();
-        $missionsTerminees = Mission::terminees()->count();
-        $missionsMois = Mission::whereBetween('date_debut', [$debutMoisCourant, $finMoisCourant])->count();
-        $missionsMoisPrecedent = Mission::whereBetween('date_debut', [$debutMoisPrecedent, $finMoisPrecedent])->count();
-
-        $consultantsActifs = Consultant::whereHas('missions', fn ($q) => $q->enCours())->count();
-        $prestationsNonDeclarees = Mission::enCours()->whereNull('date_fin')->count();
-
-        $stats = [
-            'ca_facture' => $caFactureTotal,
-            'ca_encaisse' => $caEncaisseTotal,
-            'ca_facture_mois' => $caFactureMois,
-            'ca_encaisse_mois' => $caEncaisseMois,
-            'evolution_facture' => $pourcentageEvolution($caFactureMois, $caFactureMoisPrecedent),
-            'evolution_encaisse' => $pourcentageEvolution($caEncaisseMois, $caEncaisseMoisPrecedent),
-            'total_missions' => $totalMissions,
-            'missions_encours' => $missionsEncours,
-            'missions_terminees' => $missionsTerminees,
-            'missions_mois' => $missionsMois,
-            'evolution_missions' => $pourcentageEvolution($missionsMois, $missionsMoisPrecedent),
-            'consultants_actifs' => $consultantsActifs,
-            'clients' => Client::count(),
-            'fournisseurs' => Fournisseur::actif()->count(),
-            'prestations_non_declarees' => $prestationsNonDeclarees,
-            'taux_encaissement' => $caFactureTotal > 0 ? round(($caEncaisseTotal / $caFactureTotal) * 100, 1) : 0.0,
-        ];
-
-        // Évolution mensuelle (facturé vs encaissé) sur la période choisie
-        $debutEvolution = $now->copy()->subMonths($periode - 1)->startOfMonth();
-
-        $factureParMois = Facture::selectRaw("DATE_FORMAT(date_facture, '%Y-%m') as mois, SUM(montant_ttc) as total, COUNT(*) as nb")
-            ->where('date_facture', '>=', $debutEvolution)
-            ->groupBy('mois')
-            ->get()
-            ->keyBy('mois');
-
-        $encaisseParMois = Paiement::selectRaw("DATE_FORMAT(date_paiement, '%Y-%m') as mois, SUM(montant_recu) as total")
-            ->where('date_paiement', '>=', $debutEvolution)
-            ->groupBy('mois')
-            ->pluck('total', 'mois');
-
-        $moisCourts = [1 => 'Jan', 2 => 'Fév', 3 => 'Mar', 4 => 'Avr', 5 => 'Mai', 6 => 'Juin', 7 => 'Juil', 8 => 'Août', 9 => 'Sept', 10 => 'Oct', 11 => 'Nov', 12 => 'Déc'];
-
-        $evolution = collect(range(0, $periode - 1))->map(function (int $i) use ($periode, $now, $factureParMois, $encaisseParMois, $moisCourts) {
-            $mois = $now->copy()->subMonths($periode - 1 - $i);
-            $cle = $mois->format('Y-m');
-
-            return [
-                'label' => $moisCourts[(int) $mois->format('n')].' '.$mois->format('y'),
-                'facture' => round((float) ($factureParMois[$cle]?->total ?? 0), 2),
-                'encaisse' => round((float) ($encaisseParMois[$cle] ?? 0), 2),
-                'nb_factures' => (int) ($factureParMois[$cle]?->nb ?? 0),
-            ];
-        })->values();
-
-        // Top clients par chiffre d'affaires facturé
-        $topClients = Facture::query()
-            ->selectRaw('client_id, SUM(montant_ttc) as ca, COUNT(*) as nb_factures')
-            ->whereNotNull('client_id')
-            ->groupBy('client_id')
-            ->orderByDesc('ca')
-            ->limit(5)
-            ->with('client:id,nom')
-            ->get();
-
-        $caClientsTotal = (float) Facture::whereNotNull('client_id')->sum('montant_ttc');
-        $caTopClients = (float) $topClients->sum('ca');
-
-        $repartitionClients = $topClients->map(fn ($ligne) => [
-            'label' => $ligne->client?->nom ?? 'Client supprimé',
-            'ca' => round((float) $ligne->ca, 2),
-        ]);
-
-        if ($caClientsTotal > $caTopClients) {
-            $repartitionClients->push([
-                'label' => 'Autres',
-                'ca' => round($caClientsTotal - $caTopClients, 2),
-            ]);
+        $fournisseursList = Fournisseur::actif()->orderBy('nom')->get(['id', 'nom']);
+        $fournisseurId = $request->filled('fournisseur_id') ? (int) $request->input('fournisseur_id') : null;
+        if ($fournisseurId !== null && ! $fournisseursList->contains('id', $fournisseurId)) {
+            $fournisseurId = null;
         }
 
-        // Top fournisseurs actifs par chiffre d'affaires facturé
-        $topFournisseurs = Facture::query()
-            ->selectRaw('fournisseur_id, SUM(montant_ttc) as ca, COUNT(*) as nb_factures')
-            ->whereNotNull('fournisseur_id')
-            ->whereHas('fournisseur', fn ($q) => $q->actif())
-            ->groupBy('fournisseur_id')
-            ->orderByDesc('ca')
-            ->limit(5)
-            ->with('fournisseur:id,nom')
-            ->get();
+        $data = $dashboardService->getDashboardData($periode, $fournisseurId);
 
-        // Top consultants par chiffre d'affaires facturé (SUM des factures)
-        $topConsultants = Consultant::query()
-            ->withCount('factures')
-            ->withSum('factures', 'montant_ttc')
-            ->orderByDesc('factures_sum_montant_ttc')
-            ->limit(5)
-            ->get();
-
-        $caMaxConsultants = max((int) $topConsultants->max('factures_sum_montant_ttc'), 1);
-
-        $chartData = [
-            'evolution' => [
-                'labels' => $evolution->pluck('label')->all(),
-                'facture' => $evolution->pluck('facture')->all(),
-                'encaisse' => $evolution->pluck('encaisse')->all(),
-                'nombre_factures' => $evolution->pluck('nb_factures')->all(),
-            ],
-            'clients' => [
-                'labels' => $repartitionClients->pluck('label')->all(),
-                'values' => $repartitionClients->pluck('ca')->all(),
-            ],
-            'fournisseurs' => [
-                'labels' => $topFournisseurs->map(fn ($ligne) => $ligne->fournisseur?->nom ?? 'Fournisseur supprimé')->all(),
-                'values' => $topFournisseurs->map(fn ($ligne) => round((float) $ligne->ca, 2))->all(),
-            ],
-        ];
-
-        return view('missions.dashboard', compact(
-            'stats',
-            'periode',
-            'evolution',
-            'topClients',
-            'topConsultants',
-            'topFournisseurs',
-            'repartitionClients',
-            'caMaxConsultants',
-            'chartData'
-        ));
+        return view('missions.dashboard', array_merge($data, [
+            'fournisseursList' => $fournisseursList,
+            'fournisseurId' => $fournisseurId,
+        ]));
     }
 }
