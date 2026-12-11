@@ -18,6 +18,8 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
 const formatMAD = (value) =>
     new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(value) + ' MAD';
 
+const formatNombre = (value) => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(value);
+
 const readData = (id) => {
     const element = document.getElementById(id);
     if (!element) {
@@ -37,8 +39,15 @@ const hasData = (values) => Array.isArray(values) && values.some((value) => Numb
 const baseTooltip = {
     callbacks: {
         label: (context) => {
+            const value = context.parsed.y ?? context.parsed.x ?? context.parsed;
+
+            if (context.dataset.label === 'Nombre de factures') {
+                return `Nombre de factures : ${formatNombre(value)}`;
+            }
+
             const label = context.dataset.label ? `${context.dataset.label} : ` : '';
-            return `${label}${formatMAD(context.parsed.y ?? context.parsed.x ?? context.parsed)}`;
+
+            return `${label}${formatMAD(value)}`;
         },
     },
 };
@@ -50,12 +59,24 @@ if (data) {
     Chart.defaults.color = palette.text;
 
     const evolutionCanvas = document.getElementById('chart-evolution');
-    if (evolutionCanvas && hasData([...data.evolution.facture, ...data.evolution.encaisse])) {
+    if (evolutionCanvas && hasData([...data.evolution.facture, ...data.evolution.encaisse, ...data.evolution.nombre_factures])) {
         new Chart(evolutionCanvas, {
             type: 'line',
             data: {
                 labels: data.evolution.labels,
                 datasets: [
+                    {
+                        type: 'bar',
+                        label: 'Nombre de factures',
+                        data: data.evolution.nombre_factures,
+                        yAxisID: 'y1',
+                        backgroundColor: 'rgba(99, 102, 241, 0.25)',
+                        borderColor: 'rgba(79, 70, 229, 0.45)',
+                        borderWidth: 1,
+                        borderRadius: 4,
+                        maxBarThickness: 28,
+                        order: 2,
+                    },
                     {
                         label: 'CA facturé',
                         data: data.evolution.facture,
@@ -94,6 +115,15 @@ if (data) {
                         beginAtZero: true,
                         grid: { color: palette.grid },
                         ticks: { callback: (value) => new Intl.NumberFormat('fr-FR', { notation: 'compact' }).format(value) },
+                    },
+                    y1: {
+                        beginAtZero: true,
+                        position: 'right',
+                        grid: { display: false },
+                        ticks: {
+                            precision: 0,
+                            callback: (value) => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(value),
+                        },
                     },
                     x: { grid: { display: false } },
                 },

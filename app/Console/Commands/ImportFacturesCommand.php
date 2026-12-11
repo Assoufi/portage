@@ -398,7 +398,10 @@ class ImportFacturesCommand extends Command
             return;
         }
 
-        $client->fill($this->champsClientDepuisLigne($f));
+        $champs = $this->champsClientDepuisLigne($f);
+        unset($champs['mode_livraison']);
+
+        $client->fill($champs);
 
         if ($client->isDirty()) {
             $client->save();

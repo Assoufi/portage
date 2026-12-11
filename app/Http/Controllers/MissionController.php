@@ -342,7 +342,7 @@ class MissionController extends Controller
             'evolution_missions' => $pourcentageEvolution($missionsMois, $missionsMoisPrecedent),
             'consultants_actifs' => $consultantsActifs,
             'clients' => Client::count(),
-            'fournisseurs' => Fournisseur::count(),
+            'fournisseurs' => Fournisseur::actif()->count(),
             'prestations_non_declarees' => $prestationsNonDeclarees,
             'taux_encaissement' => $caFactureTotal > 0 ? round(($caEncaisseTotal / $caFactureTotal) * 100, 1) : 0.0,
         ];
@@ -350,10 +350,11 @@ class MissionController extends Controller
         // Évolution mensuelle (facturé vs encaissé) sur la période choisie
         $debutEvolution = $now->copy()->subMonths($periode - 1)->startOfMonth();
 
-        $factureParMois = Facture::selectRaw("DATE_FORMAT(date_facture, '%Y-%m') as mois, SUM(montant_ttc) as total")
+        $factureParMois = Facture::selectRaw("DATE_FORMAT(date_facture, '%Y-%m') as mois, SUM(montant_ttc) as total, COUNT(*) as nb")
             ->where('date_facture', '>=', $debutEvolution)
             ->groupBy('mois')
-            ->pluck('total', 'mois');
+            ->get()
+            ->keyBy('mois');
 
         $encaisseParMois = Paiement::selectRaw("DATE_FORMAT(date_paiement, '%Y-%m') as mois, SUM(montant_recu) as total")
             ->where('date_paiement', '>=', $debutEvolution)
@@ -368,8 +369,9 @@ class MissionController extends Controller
 
             return [
                 'label' => $moisCourts[(int) $mois->format('n')].' '.$mois->format('y'),
-                'facture' => round((float) ($factureParMois[$cle] ?? 0), 2),
+                'facture' => round((float) ($factureParMois[$cle]?->total ?? 0), 2),
                 'encaisse' => round((float) ($encaisseParMois[$cle] ?? 0), 2),
+                'nb_factures' => (int) ($factureParMois[$cle]?->nb ?? 0),
             ];
         })->values();
 
@@ -398,31 +400,33 @@ class MissionController extends Controller
             ]);
         }
 
-        // Top fournisseurs par chiffre d'affaires facturé
+        // Top fournisseurs actifs par chiffre d'affaires facturé
         $topFournisseurs = Facture::query()
             ->selectRaw('fournisseur_id, SUM(montant_ttc) as ca, COUNT(*) as nb_factures')
             ->whereNotNull('fournisseur_id')
+            ->whereHas('fournisseur', fn ($q) => $q->actif())
             ->groupBy('fournisseur_id')
             ->orderByDesc('ca')
             ->limit(5)
             ->with('fournisseur:id,nom')
             ->get();
 
-        // Top consultants par nombre de missions et par CA généré
+        // Top consultants par chiffre d'affaires facturé (SUM des factures)
         $topConsultants = Consultant::query()
-            ->withCount('missions')
-            ->withSum('missions', 'prix_vente')
-            ->orderByDesc('missions_count')
+            ->withCount('factures')
+            ->withSum('factures', 'montant_ttc')
+            ->orderByDesc('factures_sum_montant_ttc')
             ->limit(5)
             ->get();
 
-        $nbMissionsTop = max((int) $topConsultants->max('missions_count'), 1);
+        $caMaxConsultants = max((int) $topConsultants->max('factures_sum_montant_ttc'), 1);
 
         $chartData = [
             'evolution' => [
                 'labels' => $evolution->pluck('label')->all(),
                 'facture' => $evolution->pluck('facture')->all(),
                 'encaisse' => $evolution->pluck('encaisse')->all(),
+                'nombre_factures' => $evolution->pluck('nb_factures')->all(),
             ],
             'clients' => [
                 'labels' => $repartitionClients->pluck('label')->all(),
@@ -442,7 +446,7 @@ class MissionController extends Controller
             'topConsultants',
             'topFournisseurs',
             'repartitionClients',
-            'nbMissionsTop',
+            'caMaxConsultants',
             'chartData'
         ));
     }

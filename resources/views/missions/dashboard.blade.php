@@ -200,15 +200,15 @@
         <div class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-gray-200 lg:col-span-2">
             <div class="mb-4 flex items-center justify-between">
                 <div>
-                    <h3 class="text-base font-semibold text-gray-900">Évolution du chiffre d'affaires</h3>
-                    <p class="text-xs text-gray-500">Facturé vs encaissé sur les {{ $periode }} derniers mois</p>
+                    <h3 class="text-base font-semibold text-gray-900">Évolution du CA et du nombre de factures</h3>
+                    <p class="text-xs text-gray-500">CA facturé, encaissé et nombre de factures sur les {{ $periode }} derniers mois</p>
                 </div>
             </div>
 
             @if ($aDesRevenus)
                 <div class="h-72">
                     <canvas id="chart-evolution" role="img"
-                            aria-label="Graphique linéaire comparant le chiffre d'affaires facturé et encaissé sur les {{ $periode }} derniers mois"></canvas>
+                            aria-label="Graphique comparant le chiffre d'affaires facturé, encaissé et le nombre de factures sur les {{ $periode }} derniers mois"></canvas>
                 </div>
             @else
                 <div class="flex h-72 items-center justify-center rounded-lg bg-gray-50 text-sm text-gray-500">
@@ -246,7 +246,7 @@
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-gray-200">
             <h3 class="text-base font-semibold text-gray-900">CA par fournisseur</h3>
-            <p class="text-xs text-gray-500">Top 5 des fournisseurs par chiffre d'affaires facturé</p>
+            <p class="text-xs text-gray-500">Top 5 des fournisseurs actifs par chiffre d'affaires facturé</p>
 
             @if ($aDesFournisseurs)
                 <div class="mt-4 h-72">
@@ -262,29 +262,30 @@
 
         <div class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-gray-200">
             <h3 class="text-base font-semibold text-gray-900">Top consultants</h3>
-            <p class="text-xs text-gray-500">Classement par nombre de missions</p>
+            <p class="text-xs text-gray-500">Classement par chiffre d'affaires facturé</p>
 
             @if ($topConsultants->isNotEmpty())
                 <ul class="mt-5 space-y-4">
                     @foreach ($topConsultants as $consultant)
                         @php
-                            $largeur = $nbMissionsTop > 0 ? ($consultant->missions_count / $nbMissionsTop) * 100 : 0;
+                            $caConsultant = (float) $consultant->factures_sum_montant_ttc;
+                            $largeur = $caMaxConsultants > 0 ? ($caConsultant / $caMaxConsultants) * 100 : 0;
                         @endphp
                         <li>
                             <div class="flex items-center justify-between text-sm">
                                 <span class="font-medium text-gray-800">{{ $consultant->nom }}</span>
-                                <span class="text-gray-500 tabular-nums">{{ $consultant->missions_count }} mission(s)</span>
+                                <span class="font-semibold text-gray-900 tabular-nums">{{ number_format($caConsultant, 0, ',', ' ') }} MAD</span>
                             </div>
                             <div class="mt-1 h-2 w-full overflow-hidden rounded-full bg-gray-100">
                                 <div class="h-full rounded-full bg-blue-500" style="width: {{ round($largeur) }}%"></div>
                             </div>
-                            <p class="mt-1 text-xs text-gray-500 tabular-nums">{{ number_format((float) $consultant->missions_sum_prix_vente, 0, ',', ' ') }} MAD générés</p>
+                            <p class="mt-1 text-xs text-gray-500 tabular-nums">{{ $consultant->factures_count }} facture(s)</p>
                         </li>
                     @endforeach
                 </ul>
             @else
                 <div class="mt-4 flex h-64 items-center justify-center rounded-lg bg-gray-50 text-sm text-gray-500">
-                    Aucun consultant avec des missions.
+                    Aucun consultant avec des factures.
                 </div>
             @endif
         </div>
@@ -300,7 +301,8 @@
                     <tr class="border-b border-gray-200 text-left text-xs uppercase tracking-wide text-gray-500">
                         <th scope="col" class="py-2 pr-4">Période</th>
                         <th scope="col" class="py-2 pr-4 text-right">CA facturé</th>
-                        <th scope="col" class="py-2 text-right">CA encaissé</th>
+                        <th scope="col" class="py-2 pr-4 text-right">CA encaissé</th>
+                        <th scope="col" class="py-2 text-right">Nb factures</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -308,11 +310,12 @@
                         <tr class="border-b border-gray-100">
                             <th scope="row" class="py-2 pr-4 text-left font-medium text-gray-700">{{ $ligne['label'] }}</th>
                             <td class="py-2 pr-4 text-right tabular-nums">{{ number_format($ligne['facture'], 0, ',', ' ') }} MAD</td>
-                            <td class="py-2 text-right tabular-nums">{{ number_format($ligne['encaisse'], 0, ',', ' ') }} MAD</td>
+                            <td class="py-2 pr-4 text-right tabular-nums">{{ number_format($ligne['encaisse'], 0, ',', ' ') }} MAD</td>
+                            <td class="py-2 text-right tabular-nums">{{ number_format($ligne['nb_factures'], 0, ',', ' ') }}</td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="3" class="py-3 text-center text-gray-500">Aucune donnée.</td>
+                            <td colspan="4" class="py-3 text-center text-gray-500">Aucune donnée.</td>
                         </tr>
                     @endforelse
                 </tbody>
