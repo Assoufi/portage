@@ -35,70 +35,16 @@ class StatsController extends Controller
 
             $dc = Carbon::parse($request->dc)->toDateString();
 
-            $prestations = Mission::query()
-                ->join('factures', 'factures.mission_id', '=', 'missions.id')
-                ->join('consultants', 'consultants.id', '=', 'missions.consultant_id')
-                ->join('clients', 'clients.id', '=', 'missions.client_id')
-                ->join('fournisseurs', 'fournisseurs.id', '=', 'missions.fournisseur_id')
-                ->whereDate('missions.date_debut','<=', $dc)
-                ->where(function ($q) use ($dc) {
-                    $q->whereNull('missions.date_fin')
-                        ->orWhere('missions.date_fin', '>=', $dc);
-                })
-                ->where('factures.date_facture', '<', $dc)
-                ->whereNull('missions.deleted_at')
-                ->whereNull('factures.deleted_at')
-                ->whereNull('consultants.deleted_at')
-                ->whereNull('clients.deleted_at')
-                ->whereNull('fournisseurs.deleted_at')
-                ->select([
-                    'consultants.nom as consultant_nom',
-                    'consultants.email as consultant_email',
-                    'clients.nom as client_nom',
-                    'fournisseurs.nom as fournisseur_nom',
-                ])
-                ->distinct()
-                ->orderBy('consultants.nom')
-                ->get();
+            $prestations = $this->requetePrestationsParDateCalcul($dc)->get();
 
             return view('stats.prestations-non-declarees', compact('prestations', 'consultants', 'clients', 'fournisseurs'));
         }
 
-        $query = Mission::with(['consultant', 'client', 'fournisseur'])->enCours();
-
-        // Filtre par consultant
-        if ($request->filled('consultant_id')) {
-            $query->where('consultant_id', $request->consultant_id);
-        }
-
-        // Filtre par client
-        if ($request->filled('client_id')) {
-            $query->where('client_id', $request->client_id);
-        }
-
-        // Filtre par fournisseur
-        if ($request->filled('fournisseur_id')) {
-            $query->where('fournisseur_id', $request->fournisseur_id);
-        }
-
-        // Recherche par nom/email
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->whereHas('consultant', function ($cq) use ($search) {
-                    $cq->where('nom', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%");
-                })->orWhereHas('client', function ($clq) use ($search) {
-                    $clq->where('nom', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%");
-                });
-            });
-        }
-
         // Tri par date de début décroissante
-        $query->orderBy('date_debut', 'desc');
-
-        $missions = $query->paginate(15)->withQueryString();
+        $missions = $this->requeteMissionsFiltrees($request)
+            ->orderBy('date_debut', 'desc')
+            ->paginate(15)
+            ->withQueryString();
 
         return view('stats.prestations-non-declarees', compact('missions', 'prestations', 'consultants', 'clients', 'fournisseurs'));
     }
@@ -108,23 +54,7 @@ class StatsController extends Controller
      */
     public function exportPrestationsNonDeclarees(Request $request): StreamedResponse
     {
-        $missions = Mission::with(['consultant', 'client', 'fournisseur'])
-            ->enCours()
-            ->when($request->filled('consultant_id'), fn ($q) => $q->where('consultant_id', $request->consultant_id))
-            ->when($request->filled('client_id'), fn ($q) => $q->where('client_id', $request->client_id))
-            ->when($request->filled('fournisseur_id'), fn ($q) => $q->where('fournisseur_id', $request->fournisseur_id))
-            ->when($request->filled('search'), function ($q) use ($request) {
-                $search = $request->search;
-                $q->where(function ($q2) use ($search) {
-                    $q2->whereHas('consultant', function ($cq) use ($search) {
-                        $cq->where('nom', 'like', "%{$search}%")
-                            ->orWhere('email', 'like', "%{$search}%");
-                    })->orWhereHas('client', function ($clq) use ($search) {
-                        $clq->where('nom', 'like', "%{$search}%")
-                            ->orWhere('email', 'like', "%{$search}%");
-                    });
-                });
-            })
+        $missions = $this->requeteMissionsFiltrees($request)
             ->orderBy('date_debut', 'desc')
             ->get();
 
@@ -170,44 +100,51 @@ class StatsController extends Controller
      */
     public function notifierPrestationsNonDeclarees(Request $request)
     {
-        $missions = Mission::with(['consultant', 'client', 'fournisseur'])
-            ->enCours()
-            ->when($request->filled('consultant_id'), fn ($q) => $q->where('consultant_id', $request->consultant_id))
-            ->when($request->filled('client_id'), fn ($q) => $q->where('client_id', $request->client_id))
-            ->when($request->filled('fournisseur_id'), fn ($q) => $q->where('fournisseur_id', $request->fournisseur_id))
-            ->when($request->filled('search'), function ($q) use ($request) {
-                $search = $request->search;
-                $q->where(function ($q2) use ($search) {
-                    $q2->whereHas('consultant', function ($cq) use ($search) {
-                        $cq->where('nom', 'like', "%{$search}%")
-                            ->orWhere('email', 'like', "%{$search}%");
-                    })->orWhereHas('client', function ($clq) use ($search) {
-                        $clq->where('nom', 'like', "%{$search}%")
-                            ->orWhere('email', 'like', "%{$search}%");
-                    });
-                });
-            })
-            ->get();
+        // Utiliser la même requête que la liste affichée après « Filtrer »
+        if ($request->filled('dc')) {
+            $request->validate(['dc' => ['required', 'date']]);
+
+            $dc = Carbon::parse($request->dc)->toDateString();
+
+            $destinataires = $this->requetePrestationsParDateCalcul($dc)
+                ->get()
+                ->map(fn ($row) => [
+                    'nom' => $row->consultant_nom,
+                    'email' => $row->consultant_email,
+                ]);
+        } else {
+            $destinataires = $this->requeteMissionsFiltrees($request)
+                ->get()
+                ->pluck('consultant')
+                ->filter()
+                ->map(fn ($consultant) => [
+                    'nom' => $consultant->nom,
+                    'email' => $consultant->email,
+                ]);
+        }
+
+        // Éliminer les emails dupliqués (insensible à la casse) et les emails vides
+        $destinataires = $destinataires
+            ->filter(fn ($destinataire) => filled($destinataire['email']))
+            ->unique(fn ($destinataire) => mb_strtolower(trim($destinataire['email'])))
+            ->values();
 
         // Mois courant en français
         $mois = Carbon::now()->translatedFormat('F Y');
 
-        // Grouper par consultant (dédupliquer)
-        $consultants = $missions->pluck('consultant')->unique('id');
-
         $envoyes = 0;
         $echecs = [];
 
-        foreach ($consultants as $consultant) {
+        foreach ($destinataires as $destinataire) {
             try {
-                Mail::to($consultant->email)
-                    ->send(new DemandeSuiviJours($consultant->nom, $mois));
+                Mail::to($destinataire['email'])
+                    ->send(new DemandeSuiviJours($destinataire['nom'], $mois));
 
-                EmailLogger::succes(DemandeSuiviJours::class, [$consultant->email]);
+                EmailLogger::succes(DemandeSuiviJours::class, [$destinataire['email']]);
                 $envoyes++;
             } catch (\Throwable $e) {
-                EmailLogger::echec(DemandeSuiviJours::class, [$consultant->email], $e);
-                $echecs[] = $consultant->nom;
+                EmailLogger::echec(DemandeSuiviJours::class, [$destinataire['email']], $e);
+                $echecs[] = $destinataire['nom'];
             }
         }
 
@@ -223,5 +160,60 @@ class StatsController extends Controller
         return redirect()
             ->route('stats.prestations-non-declarees', $request->query())
             ->with('success', $message);
+    }
+
+    /**
+     * Requête utilisée par « Filtrer » avec une date de calcul (dc).
+     */
+    private function requetePrestationsParDateCalcul(string $dc)
+    {
+        return Mission::query()
+            ->join('factures', 'factures.mission_id', '=', 'missions.id')
+            ->join('consultants', 'consultants.id', '=', 'missions.consultant_id')
+            ->join('clients', 'clients.id', '=', 'missions.client_id')
+            ->join('fournisseurs', 'fournisseurs.id', '=', 'missions.fournisseur_id')
+            ->whereDate('missions.date_debut', '<=', $dc)
+            ->where(function ($q) use ($dc) {
+                $q->whereNull('missions.date_fin')
+                    ->orWhere('missions.date_fin', '>=', $dc);
+            })
+            ->where('factures.date_facture', '<', $dc)
+            ->whereNull('missions.deleted_at')
+            ->whereNull('factures.deleted_at')
+            ->whereNull('consultants.deleted_at')
+            ->whereNull('clients.deleted_at')
+            ->whereNull('fournisseurs.deleted_at')
+            ->select([
+                'consultants.nom as consultant_nom',
+                'consultants.email as consultant_email',
+                'clients.nom as client_nom',
+                'fournisseurs.nom as fournisseur_nom',
+            ])
+            ->distinct()
+            ->orderBy('consultants.nom');
+    }
+
+    /**
+     * Requête des missions en cours avec les filtres de la page.
+     */
+    private function requeteMissionsFiltrees(Request $request)
+    {
+        return Mission::with(['consultant', 'client', 'fournisseur'])
+            ->enCours()
+            ->when($request->filled('consultant_id'), fn ($q) => $q->where('consultant_id', $request->consultant_id))
+            ->when($request->filled('client_id'), fn ($q) => $q->where('client_id', $request->client_id))
+            ->when($request->filled('fournisseur_id'), fn ($q) => $q->where('fournisseur_id', $request->fournisseur_id))
+            ->when($request->filled('search'), function ($q) use ($request) {
+                $search = $request->search;
+                $q->where(function ($q2) use ($search) {
+                    $q2->whereHas('consultant', function ($cq) use ($search) {
+                        $cq->where('nom', 'like', "%{$search}%")
+                            ->orWhere('email', 'like', "%{$search}%");
+                    })->orWhereHas('client', function ($clq) use ($search) {
+                        $clq->where('nom', 'like', "%{$search}%")
+                            ->orWhere('email', 'like', "%{$search}%");
+                    });
+                });
+            });
     }
 }

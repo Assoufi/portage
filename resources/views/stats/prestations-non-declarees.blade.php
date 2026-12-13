@@ -11,7 +11,7 @@
             <form action="{{ route('stats.prestations-non-declarees.notifier') }}" method="POST" class="inline-block"
                   onsubmit="return confirm('Envoyer un email de rappel à chaque consultant ?')">
                 @csrf
-                @foreach(['search', 'consultant_id', 'client_id', 'fournisseur_id'] as $param)
+                @foreach(['dc', 'search', 'consultant_id', 'client_id', 'fournisseur_id'] as $param)
                     @if(request()->filled($param))
                         <input type="hidden" name="{{ $param }}" value="{{ request($param) }}">
                     @endif
