@@ -35,7 +35,7 @@
                                 </x-dropdown-link>
                                 <x-dropdown-link :href="route('stats.prestations-non-declarees')"
                                                  class="{{ request()->routeIs('stats.prestations-non-declarees') ? 'bg-gray-100' : '' }}">
-                                    Missions en cours
+                                    Prestations non déclarées
                                 </x-dropdown-link>
                                 <x-dropdown-link :href="route('commandes.index')"
                                                  class="{{ request()->routeIs('commandes.*') ? 'bg-gray-100' : '' }}">
@@ -205,7 +205,7 @@
                         Gestion
                     </x-responsive-nav-link>
                     <x-responsive-nav-link :href="route('stats.prestations-non-declarees')" :active="request()->routeIs('stats.prestations-non-declarees')">
-                        Missions en cours
+                        Prestations non déclarées
                     </x-responsive-nav-link>
                     <x-responsive-nav-link :href="route('commandes.index')" :active="request()->routeIs('commandes.*')">
                         Commandes

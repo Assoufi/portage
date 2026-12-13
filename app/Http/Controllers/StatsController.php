@@ -22,6 +22,44 @@ class StatsController extends Controller
      */
     public function prestationsNonDeclarees(Request $request)
     {
+        // Données pour les filtres : uniquement les consultants/clients/fournisseurs ayant des missions en cours
+        $consultants = Consultant::whereHas('missions', fn ($q) => $q->enCours())->orderBy('nom')->get();
+        $clients = Client::whereHas('missions', fn ($q) => $q->enCours())->orderBy('nom')->get();
+        $fournisseurs = Fournisseur::whereHas('missions', fn ($q) => $q->enCours())->orderBy('nom')->get();
+
+        $prestations = null;
+
+        // Requête dédiée basée sur la date de calcul (dc)
+        if ($request->filled('dc')) {
+            $request->validate(['dc' => ['required', 'date']]);
+
+            $dc = Carbon::parse($request->dc)->toDateString();
+
+            $prestations = Mission::query()
+                ->join('factures', 'factures.mission_id', '=', 'missions.id')
+                ->join('consultants', 'consultants.id', '=', 'missions.consultant_id')
+                ->join('clients', 'clients.id', '=', 'missions.client_id')
+                ->join('fournisseurs', 'fournisseurs.id', '=', 'missions.fournisseur_id')
+                ->whereDate('missions.date_debut', $dc)
+                ->where('factures.date_facture', '<', $dc)
+                ->whereNull('missions.deleted_at')
+                ->whereNull('factures.deleted_at')
+                ->whereNull('consultants.deleted_at')
+                ->whereNull('clients.deleted_at')
+                ->whereNull('fournisseurs.deleted_at')
+                ->select([
+                    'consultants.nom as consultant_nom',
+                    'consultants.email as consultant_email',
+                    'clients.nom as client_nom',
+                    'fournisseurs.nom as fournisseur_nom',
+                ])
+                ->distinct()
+                ->orderBy('consultants.nom')
+                ->get();
+
+            return view('stats.prestations-non-declarees', compact('prestations', 'consultants', 'clients', 'fournisseurs'));
+        }
+
         $query = Mission::with(['consultant', 'client', 'fournisseur'])->enCours();
 
         // Filtre par consultant
@@ -58,12 +96,7 @@ class StatsController extends Controller
 
         $missions = $query->paginate(15)->withQueryString();
 
-        // Données pour les filtres : uniquement les consultants/clients/fournisseurs ayant des missions en cours
-        $consultants = Consultant::whereHas('missions', fn ($q) => $q->enCours())->orderBy('nom')->get();
-        $clients = Client::whereHas('missions', fn ($q) => $q->enCours())->orderBy('nom')->get();
-        $fournisseurs = Fournisseur::whereHas('missions', fn ($q) => $q->enCours())->orderBy('nom')->get();
-
-        return view('stats.prestations-non-declarees', compact('missions', 'consultants', 'clients', 'fournisseurs'));
+        return view('stats.prestations-non-declarees', compact('missions', 'prestations', 'consultants', 'clients', 'fournisseurs'));
     }
 
     /**

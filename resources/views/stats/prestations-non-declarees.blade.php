@@ -43,7 +43,14 @@
     <!-- Zone de recherche et filtres -->
     <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg mb-6">
         <div class="p-6">
-            <form method="GET" action="{{ route('stats.prestations-non-declarees') }}" class="grid grid-cols-1 md:grid-cols-5 gap-4">
+            <form method="GET" action="{{ route('stats.prestations-non-declarees') }}" class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
+                <!-- Date de calcul -->
+                <div>
+                    <label for="dc" class="block text-sm font-medium text-gray-700 mb-2">Date Calcul <span class="text-red-500">*</span></label>
+                    <input type="date" name="dc" id="dc" value="{{ request('dc') }}" required
+                           class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-300 focus:ring focus:ring-blue-200">
+                </div>
+
                 <!-- Recherche par nom/email -->
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-2">Recherche</label>
@@ -96,7 +103,7 @@
                     <button type="submit" class="flex-1 bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg transition duration-300">
                         Filtrer
                     </button>
-                    @if(request()->anyFilled(['search', 'consultant_id', 'client_id', 'fournisseur_id']))
+                    @if(request()->anyFilled(['dc', 'search', 'consultant_id', 'client_id', 'fournisseur_id']))
                         <a href="{{ route('stats.prestations-non-declarees') }}" class="flex-1 bg-red-500 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-lg transition duration-300 text-center">
                             Réinitialiser
                         </a>
@@ -106,6 +113,61 @@
         </div>
     </div>
 
+    @if($prestations !== null)
+        <!-- Résultats basés sur la Date Calcul -->
+        <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
+            <div class="px-6 py-4 border-b border-gray-200">
+                <h3 class="text-sm font-semibold text-gray-700">
+                    Résultats pour la date de calcul du {{ \Carbon\Carbon::parse(request('dc'))->format('d/m/Y') }}
+                    <span class="text-gray-500 font-normal">({{ $prestations->count() }} ligne(s))</span>
+                </h3>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-gray-200">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                Consultant
+                            </th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                Email
+                            </th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                Client
+                            </th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                Fournisseur
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody class="bg-white divide-y divide-gray-200">
+                        @forelse($prestations as $prestation)
+                            <tr class="hover:bg-gray-50 transition duration-150">
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <div class="text-sm font-medium text-gray-900">{{ $prestation->consultant_nom ?? '—' }}</div>
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <div class="text-sm text-gray-900">{{ $prestation->consultant_email ?? '—' }}</div>
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <div class="text-sm text-gray-900">{{ $prestation->client_nom ?? '—' }}</div>
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <div class="text-sm text-gray-900">{{ $prestation->fournisseur_nom ?? '—' }}</div>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="4" class="px-6 py-4 text-center text-gray-500">
+                                    Aucun résultat pour cette date de calcul.
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    @else
     <!-- Tableau des missions non déclarées -->
     <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
         <div class="overflow-x-auto">
@@ -119,7 +181,7 @@
                             Client
                         </th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                            Email Consultant
+                            Email/Téléphone 
                         </th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                             Date début
@@ -144,13 +206,14 @@
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap">
                                 <div class="text-sm text-gray-900">{{ $mission->consultant->email }}</div>
+                                <div class="text-sm text-gray-500">{{ $mission->consultant->tel }}</div>
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                                 {{ \Carbon\Carbon::parse($mission->date_debut)->format('d/m/Y') }}
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap">
                                 <span class="px-2 py-1 text-xs font-semibold text-orange-800 bg-orange-200 rounded-full">
-                                    Non déclarée
+                                    N/A
                                 </span>
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
@@ -188,4 +251,5 @@
             {{ $missions->links() }}
         </div>
     </div>
+    @endif
 @endsection

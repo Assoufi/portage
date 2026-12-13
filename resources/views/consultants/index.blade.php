@@ -69,9 +69,6 @@
                             </a>
                         </th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                            CIN / Fonction
-                        </th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                             Contact
                         </th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -91,10 +88,6 @@
                             <td class="px-6 py-4">
                                 <div class="text-sm font-medium text-gray-900">{{ $consultant->nom }}</div>
                                 <div class="text-sm text-gray-500">ID: #{{ $consultant->id }}</div>
-                            </td>
-                            <td class="px-6 py-4">
-                                <div class="text-sm text-gray-900">{{ $consultant->cin ?? '—' }}</div>
-                                <div class="text-sm text-gray-500">{{ $consultant->fonction ?? 'Non renseignée' }}</div>
                             </td>
                             <td class="px-6 py-4">
                                 <div class="text-sm text-gray-900">{{ $consultant->email }}</div>
