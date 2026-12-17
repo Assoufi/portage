@@ -134,6 +134,47 @@ class MissionImportTest extends TestCase
         $this->assertSame($client->id, $mission->client_id);
     }
 
+    public function test_import_creates_consultant_with_telephone_column(): void
+    {
+        $user = User::factory()->create();
+        Fournisseur::factory()->create(['nom' => 'Partner SARL']);
+
+        $entetes = array_merge($this->entetes(), ['Telephone']);
+
+        $response = $this->importer($user, [
+            ['nouveau@example.com', 'Nouveau Consultant', 'RIB-NEW', 'Nouveau Client', 'Partner SARL', 500, 20000, 'Forfait', '2026-02-01', null, 30, null, '+212 642-404461'],
+        ], $entetes);
+
+        $response->assertSessionHasNoErrors();
+        $response->assertSessionHas('success');
+
+        $consultant = Consultant::firstWhere('email', 'nouveau@example.com');
+        $this->assertNotNull($consultant);
+        $this->assertSame('+212 642-404461', $consultant->tel);
+    }
+
+    public function test_import_updates_existing_consultant_telephone(): void
+    {
+        $user = User::factory()->create();
+        $consultant = Consultant::factory()->create([
+            'email' => 'jean@example.com',
+            'tel' => '0600000000',
+        ]);
+        Client::factory()->create(['nom' => 'Acme']);
+        Fournisseur::factory()->create(['nom' => 'Partner SARL']);
+
+        $entetes = array_merge($this->entetes(), ['Telephone']);
+
+        $response = $this->importer($user, [
+            ['jean@example.com', 'Jean Dupont', null, 'Acme', 'Partner SARL', 800, 40000, 'Régie', '05/01/2026', null, 30, null, '+212 642-404461'],
+        ], $entetes);
+
+        $response->assertSessionHasNoErrors();
+        $response->assertSessionHas('success');
+
+        $this->assertSame('+212 642-404461', $consultant->fresh()->tel);
+    }
+
     public function test_import_updates_existing_mission_without_overwriting_blanks(): void
     {
         $user = User::factory()->create();

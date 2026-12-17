@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\FournisseurRequest;
 use App\Models\Fournisseur;
+use App\Support\PdfImage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -181,6 +182,7 @@ class FournisseurController extends Controller
 
             foreach (['signature', 'logo'] as $champ) {
                 if ($fournisseur->{$champ}) {
+                    PdfImage::forget($fournisseur->{$champ});
                     Storage::disk('public')->delete($fournisseur->{$champ});
                 }
             }
@@ -212,6 +214,7 @@ class FournisseurController extends Controller
         foreach (['signature', 'logo'] as $champ) {
             if ($request->hasFile($champ)) {
                 if ($fournisseur && $fournisseur->{$champ}) {
+                    PdfImage::forget($fournisseur->{$champ});
                     Storage::disk('public')->delete($fournisseur->{$champ});
                 }
 

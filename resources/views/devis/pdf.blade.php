@@ -107,24 +107,8 @@
         $totalTVA = $devis->montant_tva;
         $totalTTC = $devis->montant_ttc;
 
-        $logoBase64 = null;
-        $signatureBase64 = null;
-
-        if ($fournisseur?->logo) {
-            $chemin = \Illuminate\Support\Facades\Storage::disk('public')->path($fournisseur->logo);
-            if (is_file($chemin)) {
-                $mime = mime_content_type($chemin) ?: 'image/png';
-                $logoBase64 = 'data:'.$mime.';base64,'.base64_encode(file_get_contents($chemin));
-            }
-        }
-
-        if ($fournisseur?->signature) {
-            $chemin = \Illuminate\Support\Facades\Storage::disk('public')->path($fournisseur->signature);
-            if (is_file($chemin)) {
-                $mime = mime_content_type($chemin) ?: 'image/png';
-                $signatureBase64 = 'data:'.$mime.';base64,'.base64_encode(file_get_contents($chemin));
-            }
-        }
+        $logoBase64 = \App\Support\PdfImage::dataUri($fournisseur?->logo, 140);
+        $signatureBase64 = \App\Support\PdfImage::dataUri($fournisseur?->signature, 160);
     @endphp
 
     <table class="header">

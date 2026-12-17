@@ -163,6 +163,10 @@ class MissionImportService
             $erreurs[] = 'Le taux (formule) ne doit pas dépasser 50 caractères.';
         }
 
+        if (($ligne['consultant_tel'] ?? null) !== null && mb_strlen($ligne['consultant_tel']) > 20) {
+            $erreurs[] = 'Le téléphone du consultant ne doit pas dépasser 20 caractères.';
+        }
+
         $delai = $ligne['delai_paiement'] ?? null;
 
         if ($delai !== null && ! is_int($delai)) {

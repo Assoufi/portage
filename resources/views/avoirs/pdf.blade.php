@@ -36,25 +36,12 @@
         $totalHT = (float) ($avoir->total_ht ?? 0);
         $totalTTC = (float) ($avoir->montant_ttc ?? 0);
         $totalTVA = max(0, $totalTTC - $totalHT);
-        $logoBase64 = null;
-        $signatureBase64 = null;
-
-        if ($fournisseur?->logo) {
-            $chemin = \Illuminate\Support\Facades\Storage::disk('public')->path($fournisseur->logo);
-            if (is_file($chemin)) {
-                $mime = mime_content_type($chemin) ?: 'image/png';
-                $logoBase64 = 'data:'.$mime.';base64,'.base64_encode(file_get_contents($chemin));
-            }
-        }
+        $logoBase64 = \App\Support\PdfImage::dataUri($fournisseur?->logo, 140);
 
         // Signature intégrée uniquement pour la version signée.
-        if (($signe ?? true) && $fournisseur?->signature) {
-            $chemin = \Illuminate\Support\Facades\Storage::disk('public')->path($fournisseur->signature);
-            if (is_file($chemin)) {
-                $mime = mime_content_type($chemin) ?: 'image/png';
-                $signatureBase64 = 'data:'.$mime.';base64,'.base64_encode(file_get_contents($chemin));
-            }
-        }
+        $signatureBase64 = ($signe ?? true)
+            ? \App\Support\PdfImage::dataUri($fournisseur?->signature, 160)
+            : null;
     @endphp
 
     <div class="footer">

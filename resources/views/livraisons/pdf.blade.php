@@ -120,15 +120,7 @@
         $totalTVA = (float) ($facture?->details?->sum('montant_tva') ?? 0);
         $totalTTC = (float) ($facture?->montant_ttc ?? 0);
 
-        $logoBase64 = null;
-
-        if ($fournisseur?->logo) {
-            $chemin = \Illuminate\Support\Facades\Storage::disk('public')->path($fournisseur->logo);
-            if (is_file($chemin)) {
-                $mime = mime_content_type($chemin) ?: 'image/png';
-                $logoBase64 = 'data:'.$mime.';base64,'.base64_encode(file_get_contents($chemin));
-            }
-        }
+        $logoBase64 = \App\Support\PdfImage::dataUri($fournisseur?->logo, 140);
     @endphp
 
     <table class="header">

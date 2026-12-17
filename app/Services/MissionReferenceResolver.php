@@ -77,6 +77,14 @@ class MissionReferenceResolver
                 $consultant->restore();
             }
 
+            // La colonne téléphone du fichier met à jour le consultant existant
+            // lorsqu'elle est renseignée.
+            $tel = $ligne['consultant_tel'] ?? null;
+
+            if ($tel !== null && $tel !== $consultant->tel) {
+                $consultant->update(['tel' => $tel]);
+            }
+
             return [$consultant, false];
         }
 
@@ -91,7 +99,7 @@ class MissionReferenceResolver
             'email' => $ligne['consultant_email'],
             'rib' => $ligne['consultant_rib'],
             // La colonne tel est NOT NULL sans valeur par défaut.
-            'tel' => '',
+            'tel' => $ligne['consultant_tel'] ?? '',
             'statut' => true,
         ]);
 

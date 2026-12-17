@@ -22,6 +22,7 @@ class MissionsImport implements ToCollection, WithCalculatedFormulas
         'consultant_email',
         'consultant_nom',
         'consultant_rib',
+        'consultant_tel',
         'client_nom',
         'fournisseur_nom',
         'tjm',
@@ -97,6 +98,7 @@ class MissionsImport implements ToCollection, WithCalculatedFormulas
                 'consultant_email' => $this->texteOuNull($brut['consultant_email']),
                 'consultant_nom' => $this->texteOuNull($brut['consultant_nom']),
                 'consultant_rib' => $this->texteOuNull($brut['consultant_rib']),
+                'consultant_tel' => self::parseTelephone($brut['consultant_tel']),
                 'client_nom' => $this->texteOuNull($brut['client_nom']),
                 'fournisseur_nom' => $this->texteOuNull($brut['fournisseur_nom']),
                 'tjm' => self::parseMontant($brut['tjm']),
@@ -125,8 +127,10 @@ class MissionsImport implements ToCollection, WithCalculatedFormulas
 
             $champ = match ($entete) {
                 'email', 'e mail', 'mail' => 'consultant_email',
-                'nom', 'nom consultant' => 'consultant_nom',
+                'nom', 'nom consultant', 'nom du consultant' => 'consultant_nom',
                 'rib' => 'consultant_rib',
+                'telephone', 'tel', 'numero telephone', 'numero de telephone',
+                'telephone consultant', 'telephone du consultant' => 'consultant_tel',
                 'client', 'nom client' => 'client_nom',
                 'fournisseur', 'nom fournisseur' => 'fournisseur_nom',
                 'tjm' => 'tjm',
@@ -179,6 +183,28 @@ class MissionsImport implements ToCollection, WithCalculatedFormulas
     private function texteOuNull($valeur): ?string
     {
         $texte = $this->texte($valeur);
+
+        return $texte === '' ? null : $texte;
+    }
+
+    /**
+     * Normalise un numéro de téléphone (les cellules numériques Excel sont
+     * converties sans notation scientifique ; les espaces sont compactés).
+     */
+    private static function parseTelephone($valeur): ?string
+    {
+        if ($valeur === null) {
+            return null;
+        }
+
+        if (is_float($valeur)) {
+            $valeur = floor($valeur) === $valeur ? (string) (int) $valeur : (string) $valeur;
+        } elseif (is_int($valeur)) {
+            $valeur = (string) $valeur;
+        }
+
+        $texte = trim(str_replace(["\n", "\r"], ' ', (string) $valeur));
+        $texte = trim((string) preg_replace('/\s+/', ' ', $texte));
 
         return $texte === '' ? null : $texte;
     }
