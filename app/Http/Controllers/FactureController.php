@@ -5,11 +5,13 @@ namespace App\Http\Controllers;
 use App\Exports\FacturesExport;
 use App\Http\Requests\FactureRequest;
 use App\Mail\FactureLivraison;
+use App\Mail\FacturesNonReglees;
 use App\Models\Client;
 use App\Models\Consultant;
 use App\Models\Facture;
 use App\Models\Fournisseur;
 use App\Models\Mission;
+use App\Services\FactureMissionSyncService;
 use App\Services\FactureService;
 use App\Support\EmailLogger;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -60,6 +62,188 @@ class FactureController extends Controller
         $stats = $this->factureService->getStats();
 
         return view('factures.index', compact('factures', 'clientSelectionne', 'fournisseurs', 'consultantSelectionne', 'stats'));
+    }
+
+    /**
+     * Liste des factures non réglées et actives, filtrable par client,
+     * consultant et plage de dates de facturation.
+     */
+    public function nonReglees(Request $request)
+    {
+        $query = Facture::query()->nonReglee()->actif();
+
+        if ($request->filled('client_id')) {
+            $query->parClient($request->client_id);
+        }
+
+        if ($request->filled('consultant_id')) {
+            $query->parConsultant($request->consultant_id);
+        }
+
+        if ($request->filled('fournisseur_id')) {
+            $query->parFournisseur($request->fournisseur_id);
+        }
+
+        if ($request->filled('date_debut')) {
+            $query->where('date_facture', '>=', $request->date_debut);
+        }
+
+        if ($request->filled('date_fin')) {
+            $query->where('date_facture', '<=', $request->date_fin);
+        }
+
+        $totaux = (clone $query)
+            ->selectRaw('COALESCE(SUM(total_ht), 0) AS total_ht, COALESCE(SUM(montant_ttc), 0) AS total_ttc')
+            ->first();
+
+        $factures = $query
+            ->with([
+                'client:id,nom',
+                'fournisseur:id,nom',
+                'consultant:id,nom',
+            ])
+            ->select([
+                'id',
+                'numero_facture',
+                'fournisseur_id',
+                'client_id',
+                'consultant_id',
+                'date_facture',
+                'date_echeance',
+                'periode',
+                'montant_ttc',
+                'total_ht',
+                'statut',
+                'date_reglement',
+            ])
+            ->orderBy('date_facture', 'desc')
+            ->orderBy('id', 'desc')
+            ->paginate(15)
+            ->withQueryString();
+
+        $clients = Client::query()
+            ->whereHas('factures', fn (Builder $q) => $q->nonReglee()->actif())
+            ->orderBy('nom')
+            ->get(['id', 'nom']);
+
+        $consultants = Consultant::query()
+            ->whereHas('factures', fn (Builder $q) => $q->nonReglee()->actif())
+            ->orderBy('nom')
+            ->get(['id', 'nom']);
+
+        $fournisseurs = Fournisseur::actif()
+            ->orderBy('nom')
+            ->get(['id', 'nom']);
+
+        return view('factures.non-reglees', [
+            'factures' => $factures,
+            'clients' => $clients,
+            'consultants' => $consultants,
+            'fournisseurs' => $fournisseurs,
+            'totalHt' => (float) ($totaux->total_ht ?? 0),
+            'totalTtc' => (float) ($totaux->total_ttc ?? 0),
+        ]);
+    }
+
+    /**
+     * Notifie par email les clients des factures non réglées sélectionnées.
+     * Un email par client, avec ses factures en pièces jointes PDF.
+     * Destinataires : client->notifyto, copie : client->notifycc.
+     */
+    public function notifier(Request $request)
+    {
+        $validated = $request->validate([
+            'facture_ids' => 'required|array|min:1|max:100',
+            'facture_ids.*' => 'integer|exists:factures,id',
+        ]);
+
+        $factures = Facture::with(['client', 'fournisseur', 'consultant', 'details'])
+            ->nonReglee()
+            ->actif()
+            ->whereIn('id', $validated['facture_ids'])
+            ->get();
+
+        $envoyes = 0;
+        $erreurs = [];
+
+        $ignores = count($validated['facture_ids']) - $factures->count();
+        if ($ignores > 0) {
+            $erreurs[] = "{$ignores} facture(s) ignorée(s) car déjà réglée(s) ou inactive(s).";
+        }
+
+        foreach ($factures->groupBy('client_id') as $groupe) {
+            $client = $groupe->first()->client;
+            $destinataires = $this->destinatairesPropres($client?->notifyto);
+            $copie = $this->destinatairesPropres($client?->notifycc);
+
+            if ($destinataires === []) {
+                $erreurs[] = 'Aucun destinataire (notifyto) pour le client '
+                    .($client?->nom ?? '—').'.';
+
+                continue;
+            }
+
+            try {
+                $pdfs = [];
+                foreach ($groupe as $facture) {
+                    $pdfs[] = [
+                        'nom' => $facture->nomFichierPdf(),
+                        'contenu' => $this->genererPdf($facture, true),
+                    ];
+                }
+
+                \Mail::to($destinataires)
+                    ->cc($copie)
+                    ->send(new FacturesNonReglees($groupe, $pdfs));
+
+                EmailLogger::succes(FacturesNonReglees::class, $destinataires, $copie);
+                $envoyes++;
+            } catch (\Throwable $e) {
+                EmailLogger::echec(FacturesNonReglees::class, $destinataires, $e);
+                $erreurs[] = 'Client '.($client?->nom ?? '—').' : '.$e->getMessage();
+            }
+        }
+
+        $message = "{$envoyes} email(s) envoyé(s) avec succès.";
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => $erreurs === [],
+                'message' => $message,
+                'envoyes' => $envoyes,
+                'erreurs' => $erreurs,
+            ]);
+        }
+
+        $redirect = redirect()->route('factures.non-reglees', $request->query());
+
+        if ($erreurs !== []) {
+            return $redirect
+                ->with('success', $message)
+                ->with('error', implode(' ', $erreurs));
+        }
+
+        return $redirect->with('success', $message);
+    }
+
+    /**
+     * Rattache les factures sans mission à leur mission compatible
+     * (même fournisseur, client et consultant) selon la date de facture.
+     */
+    public function synchroniserMissions(Request $request, FactureMissionSyncService $syncService)
+    {
+        $rattachees = $syncService->synchroniser();
+        $message = "{$rattachees} facture(s) rattachée(s) à une mission.";
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => $message,
+                'rattachees' => $rattachees,
+            ]);
+        }
+
+        return redirect()->back()->with('success', $message);
     }
 
     /**

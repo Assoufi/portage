@@ -96,6 +96,12 @@ Route::middleware(['auth'])->group(function () {
         ->name('factures.cloner');
     Route::get('factures/{facture}/cloner-donnees', [FactureController::class, 'clonerDonnees'])
         ->name('factures.cloner-donnees');
+    Route::get('factures/non-reglees', [FactureController::class, 'nonReglees'])
+        ->name('factures.non-reglees');
+    Route::post('factures/notifier', [FactureController::class, 'notifier'])
+        ->name('factures.notifier');
+    Route::post('factures/synchroniser-missions', [FactureController::class, 'synchroniserMissions'])
+        ->name('factures.synchroniser-missions');
     Route::resource('factures', FactureController::class);
 
     // Routes pour les Bons de Livraison (menu Factures)

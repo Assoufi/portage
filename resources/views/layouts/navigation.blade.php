@@ -96,9 +96,19 @@
 
                             <x-slot name="content">
                                 <x-dropdown-link :href="route('factures.index')"
-                                                 class="{{ request()->routeIs('factures.*') ? 'bg-gray-100' : '' }}">
+                                                 class="{{ request()->routeIs('factures.*') && !request()->routeIs('factures.non-reglees') ? 'bg-gray-100' : '' }}">
                                     Factures
                                 </x-dropdown-link>
+                                <x-dropdown-link :href="route('factures.non-reglees')"
+                                                 class="{{ request()->routeIs('factures.non-reglees') ? 'bg-gray-100' : '' }}">
+                                    Factures non réglées
+                                </x-dropdown-link>
+                                <form method="POST" action="{{ route('factures.synchroniser-missions') }}" data-sync-missions>
+                                    @csrf
+                                    <button type="submit" class="block w-full px-4 py-2 text-start text-sm leading-5 text-gray-700 hover:bg-gray-100 focus:outline-none focus:bg-gray-100 transition duration-150 ease-in-out">
+                                        Synchroniser Missions
+                                    </button>
+                                </form>
                                 <x-dropdown-link :href="route('livraisons.index')"
                                                  class="{{ request()->routeIs('livraisons.*') ? 'bg-gray-100' : '' }}">
                                     Bon Livraison
@@ -252,9 +262,18 @@
                     </svg>
                 </button>
                 <div x-show="facturesOpen" x-transition class="pl-4" style="display: none;">
-                    <x-responsive-nav-link :href="route('factures.index')" :active="request()->routeIs('factures.*')">
+                    <x-responsive-nav-link :href="route('factures.index')" :active="request()->routeIs('factures.*') && !request()->routeIs('factures.non-reglees')">
                         Factures
                     </x-responsive-nav-link>
+                    <x-responsive-nav-link :href="route('factures.non-reglees')" :active="request()->routeIs('factures.non-reglees')">
+                        Factures non réglées
+                    </x-responsive-nav-link>
+                    <form method="POST" action="{{ route('factures.synchroniser-missions') }}" data-sync-missions>
+                        @csrf
+                        <button type="submit" class="block w-full ps-3 pe-4 py-2 border-l-4 border-transparent text-start text-base font-medium text-gray-600 hover:text-gray-800 hover:bg-gray-50 hover:border-gray-300 focus:outline-none focus:text-gray-800 focus:bg-gray-50 focus:border-gray-300 transition duration-150 ease-in-out">
+                            Synchroniser Missions
+                        </button>
+                    </form>
                     <x-responsive-nav-link :href="route('livraisons.index')" :active="request()->routeIs('livraisons.*')">
                         Bon Livraison
                     </x-responsive-nav-link>
@@ -312,3 +331,41 @@
         </div>
     </div>
 </nav>
+
+<script>
+    document.addEventListener('submit', function (event) {
+        const form = event.target.closest('form[data-sync-missions]');
+        if (!form || !window.axios) return;
+
+        if (!window.confirm('Rattacher les factures non rattachées à leurs missions ?')) {
+            event.preventDefault();
+            return;
+        }
+
+        event.preventDefault();
+
+        const bouton = form.querySelector('button[type="submit"]');
+        if (bouton) {
+            bouton.disabled = true;
+            bouton.classList.add('opacity-50', 'cursor-wait');
+        }
+
+        axios.post(form.action, {})
+            .then(function ({ data }) {
+                if (data.rattachees > 0) {
+                    window.notify?.success(data.message);
+                } else {
+                    window.notify?.warning(data.message);
+                }
+            })
+            .catch(function (err) {
+                window.notify?.error(err?.response?.data?.message || 'Erreur lors de la synchronisation des missions.');
+            })
+            .finally(function () {
+                if (bouton) {
+                    bouton.disabled = false;
+                    bouton.classList.remove('opacity-50', 'cursor-wait');
+                }
+            });
+    });
+</script>
