@@ -154,7 +154,8 @@ class FactureRequest extends FormRequest
             'details.*.quantite' => [
                 'required',
                 'numeric',
-                'min:0.01',
+                'min:0.001',
+                'regex:/^\d+(\.\d{1,3})?$/',
             ],
             'details.*.prix_unitaire' => [
                 'required',
@@ -185,7 +186,8 @@ class FactureRequest extends FormRequest
             'remarques.max' => 'Les remarques ne doivent pas dépasser 5000 caractères.',
             'details.*.designation.required' => 'La désignation de chaque ligne est obligatoire.',
             'details.*.quantite.required' => 'La quantité de chaque ligne est obligatoire.',
-            'details.*.quantite.min' => 'La quantité doit être supérieure à 0.',
+            'details.*.quantite.min' => 'La quantité doit être supérieure ou égale à 0,001.',
+            'details.*.quantite.regex' => 'La quantité doit comporter au maximum 3 décimales.',
             'details.*.prix_unitaire.required' => 'Le prix unitaire de chaque ligne est obligatoire.',
             'details.*.prix_unitaire.min' => 'Le prix unitaire doit être positif.',
         ];
