@@ -154,6 +154,8 @@ Route::middleware(['auth'])->group(function () {
         ->name('stats.prestations-non-declarees.export');
     Route::post('/stats/prestations-non-declarees/notifier', [StatsController::class, 'notifierPrestationsNonDeclarees'])
         ->name('stats.prestations-non-declarees.notifier');
+    Route::get('/stats/missions-terminees', [StatsController::class, 'missionsTerminees'])
+        ->name('stats.missions-terminees');
 
     // Route pour le profil utilisateur (Breeze)
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');

@@ -50,6 +50,50 @@ class StatsController extends Controller
     }
 
     /**
+     * Détecte les missions en cours à la date de calcul qui n'ont aucune
+     * facture déclarée après cette date.
+     */
+    public function missionsTerminees(Request $request)
+    {
+        $clients = Client::whereHas('missions', fn ($q) => $q->enCours())
+            ->orderBy('nom')
+            ->get(['id', 'nom']);
+        $fournisseurs = Fournisseur::actif()
+            ->orderBy('nom')
+            ->get(['id', 'nom']);
+
+        $missions = null;
+        $dateCalcul = null;
+
+        if ($request->filled('date_calcul')) {
+            $validated = $request->validate([
+                'date_calcul' => ['required', 'date'],
+                'client_id' => ['nullable', 'integer', 'exists:clients,id'],
+                'fournisseur_id' => ['nullable', 'integer', 'exists:fournisseurs,id'],
+            ]);
+
+            $dateCalcul = Carbon::parse($validated['date_calcul'])->toDateString();
+
+            $missions = Mission::query()
+                ->with(['consultant:id,nom', 'client:id,nom', 'fournisseur:id,nom'])
+                ->where(function ($q) use ($dateCalcul) {
+                    $q->whereNull('date_debut')->orWhereDate('date_debut', '<=', $dateCalcul);
+                })
+                ->where(function ($q) use ($dateCalcul) {
+                    $q->whereNull('date_fin')->orWhereDate('date_fin', '>=', $dateCalcul);
+                })
+                ->whereDoesntHave('factures', fn ($q) => $q->whereDate('date_facture', '>', $dateCalcul))
+                ->when($request->filled('client_id'), fn ($q) => $q->where('client_id', $request->integer('client_id')))
+                ->when($request->filled('fournisseur_id'), fn ($q) => $q->where('fournisseur_id', $request->integer('fournisseur_id')))
+                ->orderBy('date_debut', 'desc')
+                ->paginate(15)
+                ->withQueryString();
+        }
+
+        return view('stats.missions-terminees', compact('missions', 'clients', 'fournisseurs', 'dateCalcul'));
+    }
+
+    /**
      * Exporte les missions non déclarées en CSV (Excel).
      */
     public function exportPrestationsNonDeclarees(Request $request): StreamedResponse
