@@ -35,7 +35,7 @@ class StatsController extends Controller
 
             $dc = Carbon::parse($request->dc)->toDateString();
 
-            $prestations = $this->requetePrestationsParDateCalcul($dc)->get();
+            $prestations = $this->requetePrestationsParDateCalcul($dc, $request)->get();
 
             return view('stats.prestations-non-declarees', compact('prestations', 'consultants', 'clients', 'fournisseurs'));
         }
@@ -98,15 +98,27 @@ class StatsController extends Controller
      */
     public function exportPrestationsNonDeclarees(Request $request): StreamedResponse
     {
-        $missions = $this->requeteMissionsFiltrees($request)
-            ->orderBy('date_debut', 'desc')
-            ->get();
+        $missions = null;
+        $prestations = null;
+
+        if ($request->filled('dc')) {
+            $request->validate(['dc' => ['required', 'date']]);
+
+            $dc = Carbon::parse($request->dc)->toDateString();
+            $prestations = $this->requetePrestationsParDateCalcul($dc, $request)->get();
+        } else {
+            $missions = $this->requeteMissionsFiltrees($request)
+                ->orderBy('date_debut', 'desc')
+                ->get();
+        }
 
         // En-têtes CSV
-        $headers = ['Nom', 'Email', 'Client', 'Fournisseur', 'Date Début', 'Date Fin'];
+        $headers = $prestations !== null
+            ? ['Nom', 'Email', 'Client', 'Fournisseur']
+            : ['Nom', 'Email', 'Client', 'Fournisseur', 'Date Début', 'Date Fin'];
 
         // Génération du contenu
-        $callback = function () use ($headers, $missions) {
+        $callback = function () use ($headers, $missions, $prestations) {
             $handle = fopen('php://output', 'w');
 
             // BOM UTF-8 pour Excel
@@ -116,15 +128,26 @@ class StatsController extends Controller
             fputcsv($handle, $headers, ';');
 
             // Données
-            foreach ($missions as $mission) {
-                fputcsv($handle, [
-                    $mission->consultant->nom ?? '',
-                    $mission->consultant->email ?? '',
-                    $mission->client->nom ?? '',
-                    $mission->fournisseur->nom ?? '',
-                    $mission->date_debut?->format('d/m/Y') ?? '',
-                    $mission->date_fin?->format('d/m/Y') ?? '',
-                ], ';');
+            if ($prestations !== null) {
+                foreach ($prestations as $prestation) {
+                    fputcsv($handle, [
+                        $prestation->consultant_nom ?? '',
+                        $prestation->consultant_email ?? '',
+                        $prestation->client_nom ?? '',
+                        $prestation->fournisseur_nom ?? '',
+                    ], ';');
+                }
+            } else {
+                foreach ($missions as $mission) {
+                    fputcsv($handle, [
+                        $mission->consultant->nom ?? '',
+                        $mission->consultant->email ?? '',
+                        $mission->client->nom ?? '',
+                        $mission->fournisseur->nom ?? '',
+                        $mission->date_debut?->format('d/m/Y') ?? '',
+                        $mission->date_fin?->format('d/m/Y') ?? '',
+                    ], ';');
+                }
             }
 
             fclose($handle);
@@ -150,7 +173,7 @@ class StatsController extends Controller
 
             $dc = Carbon::parse($request->dc)->toDateString();
 
-            $destinataires = $this->requetePrestationsParDateCalcul($dc)
+            $destinataires = $this->requetePrestationsParDateCalcul($dc, $request)
                 ->get()
                 ->map(fn ($row) => [
                     'nom' => $row->consultant_nom,
@@ -209,7 +232,7 @@ class StatsController extends Controller
     /**
      * Requête utilisée par « Filtrer » avec une date de calcul (dc).
      */
-    private function requetePrestationsParDateCalcul(string $dc)
+    private function requetePrestationsParDateCalcul(string $dc, ?Request $request = null)
     {
         return Mission::query()
             ->join('factures', 'factures.mission_id', '=', 'missions.id')
@@ -227,6 +250,18 @@ class StatsController extends Controller
             ->whereNull('consultants.deleted_at')
             ->whereNull('clients.deleted_at')
             ->whereNull('fournisseurs.deleted_at')
+            ->when($request?->filled('consultant_id'), fn ($q) => $q->where('missions.consultant_id', $request->consultant_id))
+            ->when($request?->filled('client_id'), fn ($q) => $q->where('missions.client_id', $request->client_id))
+            ->when($request?->filled('fournisseur_id'), fn ($q) => $q->where('missions.fournisseur_id', $request->fournisseur_id))
+            ->when($request?->filled('search'), function ($q) use ($request) {
+                $search = $request->search;
+                $q->where(function ($q2) use ($search) {
+                    $q2->where('consultants.nom', 'like', "%{$search}%")
+                        ->orWhere('consultants.email', 'like', "%{$search}%")
+                        ->orWhere('clients.nom', 'like', "%{$search}%")
+                        ->orWhere('clients.email', 'like', "%{$search}%");
+                });
+            })
             ->select([
                 'consultants.nom as consultant_nom',
                 'consultants.email as consultant_email',
