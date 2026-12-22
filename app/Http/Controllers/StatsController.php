@@ -235,7 +235,6 @@ class StatsController extends Controller
     private function requetePrestationsParDateCalcul(string $dc, ?Request $request = null)
     {
         return Mission::query()
-            ->join('factures', 'factures.mission_id', '=', 'missions.id')
             ->join('consultants', 'consultants.id', '=', 'missions.consultant_id')
             ->join('clients', 'clients.id', '=', 'missions.client_id')
             ->join('fournisseurs', 'fournisseurs.id', '=', 'missions.fournisseur_id')
@@ -244,9 +243,7 @@ class StatsController extends Controller
                 $q->whereNull('missions.date_fin')
                     ->orWhere('missions.date_fin', '>=', $dc);
             })
-            ->where('factures.date_facture', '<', $dc)
-            ->whereNull('missions.deleted_at')
-            ->whereNull('factures.deleted_at')
+            ->whereDoesntHave('factures', fn ($q) => $q->where('date_facture', '>=', $dc))
             ->whereNull('consultants.deleted_at')
             ->whereNull('clients.deleted_at')
             ->whereNull('fournisseurs.deleted_at')
