@@ -234,6 +234,85 @@ class MissionImportTest extends TestCase
         $response->assertSessionHas('success');
 
         $this->assertSame('2026-10-31', $mission->fresh()->date_fin->toDateString());
+
+        $rapport = $response->getSession()->get('import_rapport');
+
+        $this->assertStringContainsString('Missions mises à jour : 1', $rapport);
+        $this->assertStringContainsString('IDs des missions mises à jour : '.$mission->id, $rapport);
+    }
+
+    public function test_import_uses_start_date_to_pick_mission_among_several_for_same_fournisseur(): void
+    {
+        $user = User::factory()->create();
+        $consultant = Consultant::factory()->create(['email' => 'jean@example.com']);
+        $client = Client::factory()->create(['nom' => 'Acme']);
+        $fournisseur = Fournisseur::factory()->create(['nom' => 'Partner SARL']);
+
+        $ancienne = Mission::factory()->create([
+            'consultant_id' => $consultant->id,
+            'client_id' => $client->id,
+            'fournisseur_id' => $fournisseur->id,
+            'date_debut' => '2026-01-05',
+            'date_fin' => '2026-03-31',
+        ]);
+        $mission = Mission::factory()->create([
+            'consultant_id' => $consultant->id,
+            'client_id' => $client->id,
+            'fournisseur_id' => $fournisseur->id,
+            'date_debut' => '2026-09-01',
+            'date_fin' => null,
+        ]);
+
+        $response = $this->importer($user, [
+            ['jean@example.com', 'Jean Dupont', null, 'Acme', 'Partner SARL', 800, 40000, 'Régie', '01/09/2026', '31/10/2026', 30, null],
+        ]);
+
+        $response->assertSessionHasNoErrors();
+        $response->assertSessionHas('success');
+
+        $this->assertSame('2026-10-31', $mission->fresh()->date_fin->toDateString());
+        $this->assertSame('2026-03-31', $ancienne->fresh()->date_fin->toDateString());
+        $this->assertSame(2, Mission::count());
+    }
+
+    public function test_import_disambiguates_true_duplicates_with_other_excel_fields(): void
+    {
+        $user = User::factory()->create();
+        $consultant = Consultant::factory()->create(['email' => 'jean@example.com']);
+        $client = Client::factory()->create(['nom' => 'Acme']);
+        $fournisseur = Fournisseur::factory()->create(['nom' => 'Partner SARL']);
+
+        $missionSansFormule = Mission::factory()->create([
+            'consultant_id' => $consultant->id,
+            'client_id' => $client->id,
+            'fournisseur_id' => $fournisseur->id,
+            'formule' => null,
+            'date_debut' => '2026-11-01',
+            'date_fin' => null,
+        ]);
+        $missionFormule = Mission::factory()->create([
+            'consultant_id' => $consultant->id,
+            'client_id' => $client->id,
+            'fournisseur_id' => $fournisseur->id,
+            'formule' => '10% TTC',
+            'date_debut' => '2026-11-01',
+            'date_fin' => null,
+        ]);
+
+        $response = $this->importer($user, [
+            ['jean@example.com', 'Jean Dupont', null, 'Acme', 'Partner SARL', 800, 40000, '10% TTC', '01/11/2026', '30/11/2026', 30, null],
+        ]);
+
+        $response->assertSessionHasNoErrors();
+        $response->assertSessionHas('success');
+
+        $this->assertSame('2026-11-30', $missionFormule->fresh()->date_fin->toDateString());
+        $this->assertNull($missionSansFormule->fresh()->date_fin);
+        $this->assertSame(2, Mission::count());
+
+        $rapport = $response->getSession()->get('import_rapport');
+
+        $this->assertStringContainsString('IDs des missions mises à jour : '.$missionFormule->id, $rapport);
     }
 
     public function test_import_updates_matching_mission_when_several_share_same_start_date(): void

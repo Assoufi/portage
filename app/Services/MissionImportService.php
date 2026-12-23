@@ -8,7 +8,6 @@ use App\Models\Consultant;
 use App\Models\Fournisseur;
 use App\Models\Mission;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 use Throwable;
 
 /**
@@ -36,6 +35,7 @@ class MissionImportService
         $details = [];
         $creees = 0;
         $misesAJour = 0;
+        $idsMisesAJour = [];
         $invalides = 0;
 
         foreach ($import->invalides as $invalide) {
@@ -66,8 +66,11 @@ class MissionImportService
                     [$client, $clientCree] = $this->resolver->resoudreClient($ligne, $clients);
                     $fournisseur = $this->resolver->resoudreFournisseur($ligne, $fournisseurs);
 
+                    $enregistrement = $this->enregistrerMission($ligne, $consultant, $client, $fournisseur);
+
                     return [
-                        'statut' => $this->enregistrerMission($ligne, $consultant, $client, $fournisseur),
+                        'statut' => $enregistrement['statut'],
+                        'mission_id' => $enregistrement['mission_id'],
                         'consultant' => $consultant,
                         'consultant_cree' => $consultantCree,
                         'client' => $client,
@@ -95,16 +98,18 @@ class MissionImportService
                 $message = 'Mission créée.';
             } else {
                 $misesAJour++;
+                $idsMisesAJour[] = $resultat['mission_id'];
                 $message = 'Mission mise à jour.';
             }
 
-            $details[] = $this->detail($numero, $nom, $resultat['statut'], $message);
+            $details[] = $this->detail($numero, $nom, $resultat['statut'], $message, $resultat['mission_id']);
         }
 
         return [
             'lignes' => $import->lignesLues,
             'creees' => $creees,
             'mises_a_jour' => $misesAJour,
+            'ids_mises_a_jour' => $idsMisesAJour,
             'ignorees' => count($import->ignorees),
             'invalides' => $invalides,
             'details' => $details,
@@ -187,34 +192,99 @@ class MissionImportService
         Consultant $consultant,
         Client $client,
         Fournisseur $fournisseur
-    ): string {
+    ): array {
         $existantes = Mission::where('consultant_id', $consultant->id)
             ->where('client_id', $client->id)
-            ->whereDate('date_debut', $ligne['date_debut']->toDateString())
+            ->where('fournisseur_id', $fournisseur->id)
             ->get();
 
-        // Plusieurs missions peuvent partager consultant, client et date de
-        // début (périodes couvertes par plusieurs fournisseurs) : on départage
-        // par le fournisseur de la ligne importée.
+        // Plusieurs missions peuvent exister pour le même consultant, client
+        // et fournisseur : la date de début de la ligne Excel identifie celle
+        // à mettre à jour.
         if ($existantes->count() > 1) {
-            $existantes = $existantes->where('fournisseur_id', $fournisseur->id)->values();
+            $existantes = $existantes
+                ->filter(fn (Mission $mission) => $mission->date_debut?->isSameDay($ligne['date_debut']))
+                ->values();
+
+            // S'il reste de vrais doublons, on départage avec les autres
+            // valeurs renseignées dans la ligne Excel.
+            if ($existantes->count() > 1) {
+                $existantes = $this->departagerMissions($existantes, $ligne);
+            }
         }
 
-        if ($existantes->count() > 1) {
-            throw new RuntimeException(
-                'Plusieurs missions correspondent à ce consultant, ce client, ce fournisseur et cette date de début.'
-            );
+        $mission = $existantes->first();
+
+        if ($mission !== null && $mission->date_debut?->isSameDay($ligne['date_debut'])) {
+            $mission->update($this->donnees($ligne, $consultant, $client, $fournisseur, false));
+
+            return ['statut' => 'mise_a_jour', 'mission_id' => $mission->id];
         }
 
-        if ($existantes->count() === 1) {
-            $existantes->first()->update($this->donnees($ligne, $consultant, $client, $fournisseur, false));
+        $mission = Mission::create($this->donnees($ligne, $consultant, $client, $fournisseur, true));
 
-            return 'mise_a_jour';
+        return ['statut' => 'creee', 'mission_id' => $mission->id];
+    }
+
+    private function departagerMissions($missions, array $ligne)
+    {
+        $criteres = [];
+
+        if (($ligne['formule'] ?? null) !== null) {
+            $criteres['formule'] = $ligne['formule'];
         }
 
-        Mission::create($this->donnees($ligne, $consultant, $client, $fournisseur, true));
+        if (($ligne['tjm_brut'] ?? '') !== '') {
+            $criteres['tjm'] = (float) $ligne['tjm'];
+        }
 
-        return 'creee';
+        if (($ligne['prix_vente_brut'] ?? '') !== '') {
+            $criteres['prix_vente'] = (float) $ligne['prix_vente'];
+        }
+
+        if (($ligne['date_fin_brut'] ?? '') !== '') {
+            $criteres['date_fin'] = $ligne['date_fin']?->toDateString();
+        }
+
+        if (($ligne['delai_paiement'] ?? null) !== null) {
+            $criteres['delai_paiement'] = $ligne['delai_paiement'];
+        }
+
+        if (($ligne['remarques'] ?? null) !== null) {
+            $criteres['remarques'] = $ligne['remarques'];
+        }
+
+        return $missions->sort(function (Mission $a, Mission $b) use ($criteres) {
+            return [
+                $this->scoreCorrespondance($b, $criteres),
+                $a->id,
+            ] <=> [
+                $this->scoreCorrespondance($a, $criteres),
+                $b->id,
+            ];
+        })->values();
+    }
+
+    private function scoreCorrespondance(Mission $mission, array $criteres): int
+    {
+        $score = 0;
+
+        foreach ($criteres as $champ => $valeur) {
+            if ($champ === 'date_fin') {
+                if ($mission->date_fin?->toDateString() === $valeur) {
+                    $score++;
+                }
+            } elseif (in_array($champ, ['tjm', 'prix_vente'], true)) {
+                if ($mission->{$champ} !== null
+                    && abs((float) $mission->{$champ} - (float) $valeur) < 0.001) {
+                    $score++;
+                }
+            } elseif ((string) $mission->{$champ} === (string) $valeur) {
+                $score++;
+            }
+        }
+
+        return $score;
     }
 
     private function donnees(
@@ -270,13 +340,14 @@ class MissionImportService
         return $donnees;
     }
 
-    private function detail($ligne, $nom, string $statut, string $message): array
+    private function detail($ligne, $nom, string $statut, string $message, ?int $missionId = null): array
     {
         return [
             'ligne' => $ligne,
             'nom' => $nom,
             'statut' => $statut,
             'message' => $message,
+            'mission_id' => $missionId,
         ];
     }
 }

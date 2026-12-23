@@ -15,6 +15,9 @@ class MissionImportReport
             'Lignes lues : '.$rapport['lignes'],
             'Missions créées : '.$rapport['creees'],
             'Missions mises à jour : '.$rapport['mises_a_jour'],
+            'IDs des missions mises à jour : '.(empty($rapport['ids_mises_a_jour'])
+                ? 'aucune'
+                : implode(', ', $rapport['ids_mises_a_jour'])),
             'Lignes invalides : '.$rapport['invalides'],
             'Colonnes ignorées ('.$rapport['ignorees'].') : '.(empty($rapport['colonnes_ignorees'])
                 ? 'aucune'
