@@ -193,9 +193,16 @@ class MissionImportService
             ->whereDate('date_debut', $ligne['date_debut']->toDateString())
             ->get();
 
+        // Plusieurs missions peuvent partager consultant, client et date de
+        // début (périodes couvertes par plusieurs fournisseurs) : on départage
+        // par le fournisseur de la ligne importée.
+        if ($existantes->count() > 1) {
+            $existantes = $existantes->where('fournisseur_id', $fournisseur->id)->values();
+        }
+
         if ($existantes->count() > 1) {
             throw new RuntimeException(
-                'Plusieurs missions correspondent à ce consultant, ce client et cette date de début.'
+                'Plusieurs missions correspondent à ce consultant, ce client, ce fournisseur et cette date de début.'
             );
         }
 

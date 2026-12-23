@@ -212,6 +212,64 @@ class MissionImportTest extends TestCase
         $this->assertSame('Ancienne remarque', $mission->remarques);
     }
 
+    public function test_import_updates_existing_mission_dates(): void
+    {
+        $user = User::factory()->create();
+        $consultant = Consultant::factory()->create(['email' => 'jean@example.com']);
+        $client = Client::factory()->create(['nom' => 'Acme']);
+        $fournisseur = Fournisseur::factory()->create(['nom' => 'Partner SARL']);
+        $mission = Mission::factory()->create([
+            'consultant_id' => $consultant->id,
+            'client_id' => $client->id,
+            'fournisseur_id' => $fournisseur->id,
+            'date_debut' => '2026-09-01',
+            'date_fin' => null,
+        ]);
+
+        $response = $this->importer($user, [
+            ['jean@example.com', 'Jean Dupont', null, 'Acme', 'Partner SARL', 800, 40000, 'Régie', '01/09/2026', '31/10/2026', 30, null],
+        ]);
+
+        $response->assertSessionHasNoErrors();
+        $response->assertSessionHas('success');
+
+        $this->assertSame('2026-10-31', $mission->fresh()->date_fin->toDateString());
+    }
+
+    public function test_import_updates_matching_mission_when_several_share_same_start_date(): void
+    {
+        $user = User::factory()->create();
+        $consultant = Consultant::factory()->create(['email' => 'jean@example.com']);
+        $client = Client::factory()->create(['nom' => 'Acme']);
+        $autreFournisseur = Fournisseur::factory()->create(['nom' => 'Autre SARL']);
+        $fournisseur = Fournisseur::factory()->create(['nom' => 'Partner SARL']);
+
+        Mission::factory()->create([
+            'consultant_id' => $consultant->id,
+            'client_id' => $client->id,
+            'fournisseur_id' => $autreFournisseur->id,
+            'date_debut' => '2026-09-01',
+            'date_fin' => '2026-09-30',
+        ]);
+        $mission = Mission::factory()->create([
+            'consultant_id' => $consultant->id,
+            'client_id' => $client->id,
+            'fournisseur_id' => $fournisseur->id,
+            'date_debut' => '2026-09-01',
+            'date_fin' => null,
+        ]);
+
+        $response = $this->importer($user, [
+            ['jean@example.com', 'Jean Dupont', null, 'Acme', 'Partner SARL', 800, 40000, 'Régie', '01/09/2026', '31/10/2026', 30, null],
+        ]);
+
+        $response->assertSessionHasNoErrors();
+        $response->assertSessionHas('success');
+
+        $this->assertSame('2026-10-31', $mission->fresh()->date_fin->toDateString());
+        $this->assertSame(2, Mission::count());
+    }
+
     public function test_missing_fournisseur_is_reported_as_invalid(): void
     {
         $user = User::factory()->create();
